@@ -1,6 +1,7 @@
 version: 0.2
 
 env:
+  shell: bash
   variables:
     PIP_DISABLE_PIP_VERSION_CHECK: "1"
     AWS_DEFAULT_REGION: us-east-1
@@ -20,7 +21,11 @@ phases:
   build:
     commands:
       - bash infra/build_agent.sh
-      - export AGENT_KEY="agentcore/${CODEBUILD_RESOLVED_SOURCE_VERSION}.zip"
+      # Key the runtime package by the agent's own sources: unrelated commits don't restart the runtime
+      # (a runtime update mid-run fails in-flight agent calls).
+      - >
+        export AGENT_KEY="agentcore/$(cat agent_main.py infra/requirements-agent.txt src/brewery/agent/*.py src/brewery/prompts/*.md
+        src/brewery/{__init__,db,directory,geo,names,regions,settings}.py | sha256sum | cut -c1-16).zip"
       - aws s3 cp .build/agent.zip "s3://${ARTIFACT_BUCKET}/${AGENT_KEY}" --only-show-errors
       # Web app: build the SPA, upload as a zip; the stack's SiteContent custom resource publishes it.
       - (cd web && npm ci --no-audit --no-fund && npm run build)
