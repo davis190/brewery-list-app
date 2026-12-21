@@ -439,5 +439,11 @@ button.cand:hover { border-color: var(--fill); }
 }
 .suggest-h { margin: 22px 2px 8px; }
 .suggest .list { margin-top: 8px; }
-.suggest .row input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); flex: none; }
+.suggest-row { align-items: center; gap: 14px; }
+.suggest-row .row-main { flex: 1; min-width: 0; }
+.confirm-wrap { display: flex; align-items: center; gap: 8px; flex: none; }
+.saved-tag { flex: none; font-size: .85rem; font-weight: 700; color: var(--ok); white-space: nowrap; }
+@media (max-width: 560px) { .suggest-row { flex-wrap: wrap; } .suggest-row .confirm-wrap, .suggest-row .saved-tag { margin-left: auto; } }
 .trip-chips { margin-top: 8px; }
+.btn.small { padding: 6px 12px; font-size: .85rem; border-radius: 10px; }
+.suggest-row .btn { flex: none; }
