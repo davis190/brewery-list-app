@@ -8,6 +8,7 @@ import Review from "./Review";
 import Sync from "./Sync";
 import DateSuggestions from "./DateSuggestions";
 import TimelineImport from "./TimelineImport";
+import Trips from "./Trips";
 import Visits from "./Visits";
 
 export default function Admin() {
@@ -45,6 +46,7 @@ export default function Admin() {
         <NavLink to="/admin/sync">Sync</NavLink>
         <NavLink to="/admin/timeline">Timeline import</NavLink>
         <NavLink to="/admin/dates">Date suggestions</NavLink>
+        <NavLink to="/admin/trips">Trips</NavLink>
       </nav>
       <Routes>
         <Route index element={<Navigate to={reviewN ? "review" : "visits"} replace />} />
@@ -54,6 +56,7 @@ export default function Admin() {
         <Route path="sync" element={<Sync />} />
         <Route path="timeline" element={<TimelineImport />} />
         <Route path="dates" element={<DateSuggestions />} />
+        <Route path="trips" element={<Trips />} />
       </Routes>
     </div>
   );

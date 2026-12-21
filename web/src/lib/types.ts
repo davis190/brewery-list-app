@@ -9,8 +9,11 @@ export interface Visit {
 export interface VisitsSnapshot {
   generated_at: string; visits: Visit[]; directory_counts: Record<string, number>;
   directory_updated: string | null; last_sync: { finished_at?: string; status?: string } | null;
-  states: Record<string, string>;
+  states: Record<string, string>; trips?: TripInfo[];
 }
+/** A trip: breweries visited within a few days of each other away from home (detected; admin names / hides). */
+export interface TripInfo { id: string; name: string | null; start: string; end: string; regions: string[];
+  visits: string[]; approx: string[] }
 export interface BaRow { id: string; name: string; city: string | null; lat: number | null; lon: number | null;
   type: string | null; visitable: boolean; listed: boolean; state: string }
 export interface Distillery { id: string; name: string; tour: "bourbon_trail" | "craft_tour"; region: string | null; secondary: boolean | null; city: string | null;

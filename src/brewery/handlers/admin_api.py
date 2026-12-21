@@ -27,7 +27,7 @@ import re
 
 import boto3
 
-from brewery import bourbon, directory, matching, settings, snapshot, syncs, visits
+from brewery import bourbon, directory, matching, settings, snapshot, syncs, trips, visits
 from brewery.handlers import jobs
 
 log = logging.getLogger()
@@ -205,6 +205,16 @@ def route(method: str, path: str, event: dict):
             visits.save(v)
             jobs.enqueue([vid], None)
             return v
+        case ("GET", ["trips"]):
+            return {"trips": trips.with_overrides(visits.all_visits())}
+        case ("PUT", ["trips", tid]):
+            b = _body(event)
+            t = next((t for t in trips.with_overrides(visits.all_visits()) if t["id"] == tid), None)
+            if not t:
+                raise HttpError(404, "Unknown trip")
+            trips.set_override(tid, t["members"], b.get("name"), b.get("hidden"))
+            snapshot.publish(("visits",))
+            return {"trip": next(x for x in trips.with_overrides(visits.all_visits()) if x["id"] == tid)}
         case ("POST", ["first-visits"]):
             return first_visits(_body(event))
         case ("GET", ["directory"]):

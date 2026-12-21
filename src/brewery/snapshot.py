@@ -1,6 +1,6 @@
 """Public data snapshots → the site bucket under /data/ (served by CloudFront; no API on the public path).
 
-  data/visits.json   every visit (public fields) + per-state directory counts + last sync time
+  data/visits.json   every visit (public fields) + per-state directory counts + last sync time + trips
   data/ba.json       the BA directory, compact: {fields, states: {ST: [[id, name, city, lat, lon, type, visitable,
                      listed], ...]}}
   data/bourbon.json  the bourbon trail catalog
@@ -17,21 +17,22 @@ import time
 
 import boto3
 
-from brewery import bourbon, db, regions, settings, syncs, visits
+from brewery import bourbon, db, regions, settings, syncs, trips, visits
 
 log = logging.getLogger(__name__)
 BA_FIELDS = ["id", "name", "city", "lat", "lon", "type", "visitable", "listed"]
 
 
 def build_visits() -> dict:
-    rows = [visits.public(v) for v in visits.all_visits()]
+    vs = visits.all_visits()
+    rows = [visits.public(v) for v in vs]
     rows.sort(key=lambda r: (r["tab"], r.get("group") or "", r["name"].lower()))
     meta = db.store().get("DIRMETA", "counts") or {}
     last = syncs.last("sheet")
     return {"generated_at": settings.now(), "visits": rows, "directory_counts": meta.get("visitable", {}),
             "directory_updated": meta.get("updated_at"),
             "last_sync": last and {k: last.get(k) for k in ("finished_at", "status", "started_at")},
-            "states": regions.STATES}
+            "states": regions.STATES, "trips": trips.public(vs)}
 
 
 def build_ba() -> dict:

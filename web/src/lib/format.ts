@@ -16,3 +16,11 @@ export function ago(iso: string | null | undefined) {
   if (s < 86400 * 2) return `${Math.round(s / 3600)} h ago`;
   return `${Math.round(s / 86400)} days ago`;
 }
+/** "Feb 21 – 25, 2018" · "Feb 28 – Mar 2, 2018" · "Dec 30, 2017 – Jan 1, 2018" · "Jul 8, 2018" */
+export function fmtRange(a: string, b: string): string {
+  if (a === b || !b) return fmtDate(a);
+  const [ya, ma] = a.split("-"), [yb, mb, db] = b.split("-");
+  if (ya !== yb) return `${fmtDate(a)} – ${fmtDate(b)}`;
+  const left = fmtDate(a).replace(/, \d{4}$/, "");
+  return ma === mb ? `${left} – ${+db}, ${yb}` : `${left} – ${fmtDate(b)}`;
+}

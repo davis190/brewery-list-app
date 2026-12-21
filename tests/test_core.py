@@ -270,3 +270,29 @@ def test_first_visit_merge_rules():
     assert keep("2016-05", "nearby_trip", "2017-01", "nearby_trip")             # later guess loses
     assert keep("2015", "sheet_year", "2015-06-01", "timeline") is None
     assert keep("2015-06-01", "manual", "2014-01-01", "timeline")               # manual stays
+
+
+def test_trips_detect_and_overrides():
+    from brewery import trips
+
+    def v(i, date, lat, lon, region="CO", src="timeline"):
+        return {"id": i, "tab": "us", "region": region, "first_visit": {"date": date, "source": src},
+                "place": {"lat": lat, "lon": lon}}
+    vs = [v("a", "2018-02-21", 39.74, -104.99), v("b", "2018-02-23", 39.48, -106.04),   # Denver → Breck
+          v("c", "2018-02", 39.75, -105.0, src="nearby_trip"),                            # ≈ joins it
+          v("d", "2019-05-09", 40.17, -105.10),                                          # alone: not a trip
+          v("m1", "2018-02-22", 43.04, -87.91, "WI"), v("m2", "2018-02-22", 43.05, -87.92, "WI"),   # Milwaukee
+          v("g1", "2017-03-31", 44.51, -88.01, "WI"), v("g2", "2017-04-01", 44.52, -88.02, "WI")]   # Green Bay
+    ts = trips.with_overrides(vs)
+    co = next(t for t in ts if t["regions"] == ["CO"])
+    assert co["visits"] == ["a", "b"] and co["approx"] == ["c"] and not co["hidden"]
+    wi = next(t for t in ts if t["regions"] == ["WI"])
+    assert wi["visits"] == ["g1", "g2"] and wi["hidden"]          # home-state outing hidden by default
+    assert len(ts) == 2                                          # Milwaukee visits and singles aren't trips
+    trips.set_override(co["id"], co["members"], name="Ski week")
+    trips.set_override(wi["id"], wi["members"], hidden=False)
+    vs.append(v("e", "2018-02-20", 39.6, -106.0))                # an earlier brewery joins: name sticks
+    ts = trips.with_overrides(vs)
+    co = next(t for t in ts if t["regions"] == ["CO"])
+    assert co["name"] == "Ski week" and co["start"] == "2018-02-20"
+    assert len(trips.public(vs)) == 2                            # the shown Green Bay trip is now public

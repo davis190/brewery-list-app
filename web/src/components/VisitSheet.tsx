@@ -2,13 +2,14 @@
 import { lazy, Suspense, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { isLoggedIn } from "../lib/auth";
-import { fmtDate } from "../lib/format";
+import { fmtDate, fmtRange } from "../lib/format";
 import { directionsUrl } from "../lib/geo";
 import { useVisits } from "../lib/hooks";
 import { useSheet } from "../lib/sheet";
 import { ADMIN_ORIGIN, isAdminHost, isBourbonHost } from "../lib/site";
 import { PIN } from "../lib/theme";
 import { Icon } from "./Icon";
+import { tripName } from "./TripCard";
 
 const MapView = lazy(() => import("./MapView"));
 
@@ -35,6 +36,7 @@ export default function VisitSheet() {
   const core = (n: string) => n.toLowerCase().replace(/&/g, "and").replace(/\b(the|co|company|brewing|brewery|breweries|brewpub|beer|llc|inc)\b/g, "").replace(/[^a-z0-9]/g, "");
   const renamed = v.place_name && core(v.place_name) !== core(v.name) ? v.place_name : null;   // a real rename, not "Co" vs "Company"
   const canEdit = isAdminHost && isLoggedIn();
+  const trip = snap.trips?.find((t) => t.visits.includes(v.id) || t.approx.includes(v.id));
   const pinColor = isBourbonHost ? "#9b3d1e" : PIN.visited;
   return (
     <div className="sheet-wrap" onClick={close}>
@@ -60,7 +62,8 @@ export default function VisitSheet() {
         )}
         <dl className="facts">
           <div><dt>First visit</dt><dd>{v.first_visit ? <>{v.first_visit_approx && "≈ "}{fmtDate(v.first_visit)}{v.first_visit_approx && <span className="muted small"> · same trip as nearby breweries</span>}</> : <span className="muted">Not recorded</span>}</dd></div>
-          {v.years?.length ? <div><dt>Trips</dt><dd>{v.years.join(", ")}</dd></div> : null}
+          {trip && <div className="wide"><dt>Trip</dt><dd>{tripName(trip, snap.states)} <span className="muted">· {fmtRange(trip.start, trip.end)} · {trip.visits.length + trip.approx.length} breweries</span></dd></div>}
+          {v.years?.length ? <div><dt>Years</dt><dd>{v.years.join(", ")}</dd></div> : null}
           <div><dt>Ashley</dt><dd>{v.ashley ? "Been here too" : <span className="muted">Not yet</span>}</dd></div>
           {v.rating ? <div><dt>Rating</dt><dd className="stars-ro" aria-label={`${v.rating} of 5`}>{"★".repeat(Math.round(v.rating))}<span>{"★".repeat(5 - Math.round(v.rating))}</span></dd></div> : null}
           {v.address && <div className="wide"><dt>Address</dt><dd>{v.address}{v.city ? `, ${v.city}` : ""}</dd></div>}
