@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { ADMIN_ORIGIN, BOURBON_ORIGIN, isAdminHost, useWho } from "../lib/site";
 import { Icon } from "./Icon";
+import VisitSheet from "./VisitSheet";
 
 const TABS = [
   { to: "/", label: "Home", icon: "home", end: true },
@@ -38,9 +39,9 @@ export default function Layout({ children }: { children: ReactNode }) {
   return (
     <div className={`app ${full ? "app-full" : ""}`}>
       <header className="top">
-        <Link to="/" className="brand">
-          <span className="logo" aria-hidden>🍺</span>
-          <span className="brand-text">{name}'s Brewery List</span>
+        <Link to="/" className="brand" aria-label={`${name}'s Brewery List — home`}>
+          <span className="mark" aria-hidden><Icon name="glass" size={18} /></span>
+          <span className="brand-text"><span className="brand-who">{name}'s </span>Brewery List</span>
         </Link>
         <nav className="desk-nav">
           {TABS.map((t) => <NavLink key={t.to} to={t.to} end={"end" in t}>{t.label}</NavLink>)}
@@ -50,9 +51,11 @@ export default function Layout({ children }: { children: ReactNode }) {
           <Icon name="search" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search breweries" aria-label="Search" />
         </form>
+        <Link to="/search" className="icon-btn search-btn" aria-label="Search"><Icon name="search" /></Link>
         <WhoToggle />
       </header>
       <main className={full ? "main-full" : "main"}>{children}</main>
+      <VisitSheet />
       {!full && (
         <footer className="foot">
           <span>Brewery data from the <a href="https://www.brewersassociation.org/directories/breweries/" rel="noreferrer">Brewers Association</a>.</span>

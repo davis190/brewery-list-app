@@ -3,10 +3,13 @@ import { Empty, ErrorBox, Loading, Section, VisitRow } from "../components/bits"
 import { directionsUrl } from "../lib/geo";
 import { useVisits } from "../lib/hooks";
 import type { Visit } from "../lib/types";
+import { useSheet } from "../lib/sheet";
+import { PIN } from "../lib/theme";
 
 const MapView = lazy(() => import("../components/MapView"));
 
 export default function World() {
+  const { open } = useSheet();
   const { snap, error, mine } = useVisits();
   const intl = useMemo(() => mine.filter((v) => v.tab === "intl"), [mine]);
   const groups = useMemo(() => {
@@ -21,7 +24,7 @@ export default function World() {
       <h1>Outside the US <span className="muted">{intl.length}</span></h1>
       {intl.some((v) => v.lat != null) && (
         <Suspense fallback={<div className="map map-sm" />}>
-          <MapView className="map map-sm" layers={[{ id: "intl", color: "#c2700f", points: intl.filter((v) => v.lat != null).map((v) => ({ id: v.id, lat: v.lat!, lon: v.lon!, title: v.name, sub: [v.city, v.group].filter(Boolean).join(", "), href: directionsUrl(v) })) }]} />
+          <MapView className="map map-sm" layers={[{ id: "intl", color: PIN.visited, onPick: open, points: intl.filter((v) => v.lat != null).map((v) => ({ id: v.id, lat: v.lat!, lon: v.lon!, title: v.name, sub: [v.city, v.group].filter(Boolean).join(", "), href: directionsUrl(v) })) }]} />
         </Suspense>
       )}
       {groups.length ? groups.map(([g, list]) => (

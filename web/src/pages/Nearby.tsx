@@ -3,6 +3,8 @@ import { Chips, Empty, Loading, Section } from "../components/bits";
 import { Icon } from "../components/Icon";
 import { directionsUrl, miles } from "../lib/geo";
 import { useBa, useBourbon, useVisits } from "../lib/hooks";
+import { useSheet } from "../lib/sheet";
+import { PIN } from "../lib/theme";
 
 const MapView = lazy(() => import("../components/MapView"));
 type R = "10" | "25" | "50" | "100";
@@ -10,12 +12,17 @@ type R = "10" | "25" | "50" | "100";
 /** brewery site: Brewers Association breweries; bourbon site: Kentucky Bourbon Trail members. */
 export default function Nearby({ mode = "brewery" }: { mode?: "brewery" | "bourbon" }) {
   const isB = mode === "bourbon";
+  const { open } = useSheet();
   const { mine: all } = useVisits();
   const mine = useMemo(() => all.filter((v) => (v.kind === "bourbon") === isB), [all, isB]);
   const { data: baData } = useBa();
   const { data: bourbon } = useBourbon();
   const ba = isB ? [] : baData;
-  const [me, setMe] = useState<{ lat: number; lon: number } | null>(null);
+  // Remember the last fix for this browser session, so coming back to Nearby doesn't re-prompt.
+  const [me, setMeState] = useState<{ lat: number; lon: number } | null>(() => {
+    try { return JSON.parse(sessionStorage.getItem("near.me") || "null"); } catch { return null; }
+  });
+  const setMe = (p: { lat: number; lon: number }) => { setMeState(p); try { sessionStorage.setItem("near.me", JSON.stringify(p)); } catch { /* */ } };
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [radius, setRadius] = useState<R>(isB ? "50" : "25");
@@ -42,9 +49,12 @@ export default function Nearby({ mode = "brewery" }: { mode?: "brewery" | "bourb
   if (!me) return (
     <div className="page">
       <h1>Nearby</h1>
-      <div className="card pad center">
-        <p>{isB ? "Find Bourbon Trail distilleries near you that you haven't been to yet." : "Find breweries near you that aren't on the list yet."}</p>
-        <button className="btn primary" onClick={locate} disabled={busy}><Icon name="locate" /> {busy ? "Finding you…" : "Use my location"}</button>
+      <div className="card locate-card">
+        <div className="locate-art" aria-hidden><Icon name="pin" size={34} /></div>
+        <h2>{isB ? "Which distillery is next?" : "Thirsty? Find the next one."}</h2>
+        <p className="muted">{isB ? "Bourbon Trail distilleries near you that you haven't been to yet, closest first."
+          : `Every brewery near you that isn't on ${mine.length ? "the list" : "your list"} yet, closest first, with directions.`}</p>
+        <button className="btn primary big" onClick={locate} disabled={busy}><Icon name="locate" /> {busy ? "Finding you…" : "Use my location"}</button>
         {err && <p className="error">{err}</p>}
         <p className="muted small">Your location stays on this device.</p>
       </div>
@@ -59,8 +69,8 @@ export default function Nearby({ mode = "brewery" }: { mode?: "brewery" | "bourb
       </div>
       <Suspense fallback={<div className="map map-sm" />}>
         <MapView className="map map-sm" user={me} layers={[
-          { id: "todo", color: "#9a8f80", radius: 5, points: near.todo.map((x) => ({ id: x.id, lat: x.lat, lon: x.lon, title: x.name, sub: `${x.d.toFixed(1)} mi · ${x.city ?? ""}`, href: directionsUrl(x) })) },
-          { id: "done", color: isB ? "#9b3d1e" : "#c2700f", points: near.done.map(({ v, d }) => ({ id: v.id, lat: v.lat!, lon: v.lon!, title: v.name, sub: `Visited · ${d.toFixed(1)} mi`, href: directionsUrl(v) })) },
+          { id: "todo", color: isB ? "#a89585" : PIN.todo, radius: 5, points: near.todo.map((x) => ({ id: x.id, lat: x.lat, lon: x.lon, title: x.name, sub: `${x.d.toFixed(1)} mi · ${x.city ?? ""}`, href: directionsUrl(x) })) },
+          { id: "done", color: isB ? "#9b3d1e" : PIN.visited, onPick: open, points: near.done.map(({ v, d }) => ({ id: v.id, lat: v.lat!, lon: v.lon!, title: v.name, sub: `Visited · ${d.toFixed(1)} mi`, href: directionsUrl(v) })) },
         ]} />
       </Suspense>
       {(isB ? !bourbon : !ba) ? <Loading what={isB ? "Loading the trail" : "Loading breweries"} /> : (

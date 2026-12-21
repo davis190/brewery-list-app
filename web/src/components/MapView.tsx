@@ -1,10 +1,13 @@
 // MapLibre + OpenFreeMap vector tiles (free, no key). Loaded lazily — the bundle only ships when a map shows.
+import { PIN } from "../lib/theme";
 import maplibregl, { type GeoJSONSource, type LngLatBoundsLike, type Map as MlMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef } from "react";
 
 export interface Pt { id: string; lat: number; lon: number; title: string; sub?: string; href?: string }
-export interface Layer { id: string; color: string; points: Pt[]; cluster?: boolean; radius?: number; visible?: boolean }
+export interface Layer { id: string; color: string; points: Pt[]; cluster?: boolean; radius?: number; visible?: boolean;
+  /** Tap a point → this instead of the popup (e.g. open the visit sheet). Read at click time, so it may change. */
+  onPick?: (id: string) => void }
 
 const dark = () => window.matchMedia?.("(prefers-color-scheme: dark)").matches;
 const style = () => `https://tiles.openfreemap.org/styles/${dark() ? "dark" : "positron"}`;
@@ -29,6 +32,8 @@ export default function MapView({ layers, fit = true, fitTo, center, zoom, user,
   const fitted = useRef(false);
   const userMarker = useRef<maplibregl.Marker | null>(null);
   const latestSync = useRef<() => void>(() => {});
+  const layersRef = useRef(layers);
+  layersRef.current = layers;
 
   useEffect(() => {
     if (!el.current) return;
@@ -62,7 +67,7 @@ export default function MapView({ layers, fit = true, fitTo, center, zoom, user,
                      "circle-stroke-width": 1, "circle-stroke-color": L.color } });
           m.addLayer({ id: `${L.id}-count`, type: "symbol", source: L.id, filter: ["has", "point_count"],
             layout: { "text-field": ["get", "point_count_abbreviated"], "text-size": 11, "text-font": ["Noto Sans Regular"] },
-            paint: { "text-color": dark() ? "#fff" : "#3a2a14" } });
+            paint: { "text-color": PIN.ink } });
           m.on("click", `${L.id}-clusters`, async (e) => {
             const f = e.features?.[0];
             if (!f) return;
@@ -72,11 +77,13 @@ export default function MapView({ layers, fit = true, fitTo, center, zoom, user,
         }
         m.addLayer({ id: `${L.id}-pts`, type: "circle", source: L.id, filter: ["!", ["has", "point_count"]],
           paint: { "circle-color": L.color, "circle-radius": L.radius ?? 6, "circle-stroke-width": 1.5,
-                   "circle-stroke-color": dark() ? "#16120d" : "#fff" } });
+                   "circle-stroke-color": PIN.ring } });
         m.on("click", `${L.id}-pts`, (e) => {
           const f = e.features?.[0];
           if (!f) return;
-          const p = f.properties as { title: string; sub: string; href: string };
+          const p = f.properties as { id: string; title: string; sub: string; href: string };
+          const pick = layersRef.current.find((x) => x.id === L.id)?.onPick;
+          if (pick) return pick(p.id);
           new maplibregl.Popup({ offset: 10, closeButton: false })
             .setLngLat((f.geometry as GeoJSON.Point).coordinates as [number, number])
             .setHTML(`<strong>${esc(p.title)}</strong>${p.sub ? `<div>${esc(p.sub)}</div>` : ""}${p.href ? `<a href="${esc(p.href)}" target="_blank" rel="noreferrer">Directions ↗</a>` : ""}`)

@@ -3,6 +3,7 @@ import { useEffect, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { ADMIN_ORIGIN, BREWERY_ORIGIN } from "../lib/site";
 import { Icon } from "./Icon";
+import VisitSheet from "./VisitSheet";
 
 const TABS = [
   { to: "/", label: "Trail", icon: "glass", end: true },
@@ -30,6 +31,7 @@ export default function BourbonLayout({ children }: { children: ReactNode }) {
         <a className="sister" href={BREWERY_ORIGIN}>🍺 <span>Breweries</span></a>
       </header>
       <main className={full ? "main-full" : "main"}>{children}</main>
+      <VisitSheet />
       {!full && (
         <footer className="foot">
           <span>Distillery list from the <a href="https://kybourbontrail.com" rel="noreferrer">Kentucky Bourbon Trail®</a> (Kentucky Distillers' Association).</span>

@@ -1,11 +1,17 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { fmtDate } from "../lib/format";
-import { directionsUrl } from "../lib/geo";
+import { useSheet } from "../lib/sheet";
 import type { Visit } from "../lib/types";
 import { Icon } from "./Icon";
 
-export const Loading = ({ what = "Loading" }: { what?: string }) => <div className="loading"><span className="spinner" />{what}…</div>;
+/** Shimmering placeholders shaped like the page, so it doesn't jump when data lands. */
+export const Loading = ({ what = "Loading" }: { what?: string }) => (
+  <div className="skeleton-page" role="status" aria-label={`${what}…`}>
+    <div className="sk sk-hero" /><div className="sk-row"><div className="sk sk-tile" /><div className="sk sk-tile" /></div>
+    <div className="sk sk-line" /><div className="sk sk-line short" />
+  </div>
+);
 export const ErrorBox = ({ error }: { error: string }) => <div className="error-box">{error}</div>;
 
 export function Bar({ value, total, label }: { value: number; total: number; label?: string }) {
@@ -43,28 +49,25 @@ export function Chips<T extends string>({ value, options, onChange }: { value: T
 }
 
 export function VisitRow({ v, showRegion = false, badge }: { v: Visit; showRegion?: boolean; badge?: ReactNode }) {
+  const { open } = useSheet();
   const where = [v.city, showRegion ? (v.region || v.group) : null].filter(Boolean).join(", ");
   return (
-    <li className="row">
-      <div className="row-main">
-        <div className="row-title">
+    <li className="row row-tap">
+      <button className="row-main as-btn" onClick={() => open(v.id)} aria-haspopup="dialog">
+        <span className="row-title">
           {v.name}
           {badge}
           {v.closed && <span className="badge closed">Closed</span>}
           {!v.ashley && <span className="badge muted-badge" title="Ashley hasn't been">Clayton only</span>}
-        </div>
-        <div className="row-sub">
+        </span>
+        <span className="row-sub">
           {where || <span className="muted">Location pending</span>}
-          {v.first_visit && <> · First visit {fmtDate(v.first_visit)}</>}
-          {v.rating ? <> · {"★".repeat(Math.round(v.rating))}</> : null}
-        </div>
-        {v.notes && <div className="row-note">{v.notes}</div>}
-      </div>
-      {(v.lat != null || v.city) && (
-        <a className="icon-btn" href={directionsUrl({ lat: v.lat, lon: v.lon, name: v.name, city: v.city })} target="_blank" rel="noreferrer" aria-label={`Open ${v.name} in Maps`}>
-          <Icon name="ext" size={18} />
-        </a>
-      )}
+          {v.first_visit && <> · {fmtDate(v.first_visit)}</>}
+          {v.rating ? <> · <span className="row-stars">{"★".repeat(Math.round(v.rating))}</span></> : null}
+        </span>
+        {v.notes && <span className="row-note">{v.notes}</span>}
+      </button>
+      <span className="chev" aria-hidden><Icon name="chev" size={18} /></span>
     </li>
   );
 }

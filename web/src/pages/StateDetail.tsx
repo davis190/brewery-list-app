@@ -5,6 +5,8 @@ import { Icon } from "../components/Icon";
 import { pct } from "../lib/format";
 import { directionsUrl } from "../lib/geo";
 import { useBa, useVisits } from "../lib/hooks";
+import { useSheet } from "../lib/sheet";
+import { PIN } from "../lib/theme";
 
 const MapView = lazy(() => import("../components/MapView"));
 
@@ -13,6 +15,7 @@ export default function StateDetail() {
   const st = code.toUpperCase();
   const { snap, error, mine, stats } = useVisits();
   const { data: ba } = useBa();
+  const { open } = useSheet();
   const [tab, setTab] = useState<"visited" | "todo">("visited");
   const [q, setQ] = useState("");
   const visited = useMemo(() => mine.filter((v) => v.tab === "us" && v.region === st).sort((a, b) => a.name.localeCompare(b.name)), [mine, st]);
@@ -39,9 +42,9 @@ export default function StateDetail() {
       </div>
       <Suspense fallback={<div className="map map-sm" />}>
         <MapView className="map map-sm" layers={[
-          { id: "todo", color: "#9a8f80", radius: 4, cluster: true, visible: tab === "todo",
+          { id: "todo", color: PIN.todo, radius: 4, cluster: true, visible: tab === "todo",
             points: todo.filter((r) => r.lat != null).map((r) => ({ id: r.id, lat: r.lat!, lon: r.lon!, title: r.name, sub: r.city ?? "", href: directionsUrl(r) })) },
-          { id: "visited", color: "#c2700f", points: visited.filter((v) => v.lat != null).map((v) => ({ id: v.id, lat: v.lat!, lon: v.lon!, title: v.name, sub: v.city ?? "", href: directionsUrl(v) })) },
+          { id: "visited", color: PIN.visited, onPick: open, points: visited.filter((v) => v.lat != null).map((v) => ({ id: v.id, lat: v.lat!, lon: v.lon!, title: v.name, sub: v.city ?? "", href: directionsUrl(v) })) },
         ]} />
       </Suspense>
       <div className="toolbar">
