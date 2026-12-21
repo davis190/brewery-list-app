@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import logging
 
-from brewery import agentcore, bourbon, directory, geo, names, visits
+from brewery import agentcore, bourbon, directory, geo, names, regions, visits
 
 log = logging.getLogger(__name__)
 
@@ -96,8 +96,14 @@ def decide(v: dict, result: dict, cands: list[dict]) -> dict:
     place = result.get("place") or None
     if decision == "located" and place and place.get("lat") is not None:
         place = {**place, "source": "agent"}
-        # High confidence + a geocoded address is trusted, closed or not (closed places keep their pin, flagged).
-        if conf == "high":
+        # High confidence + a geocoded address is trusted, closed or not (closed places keep their pin, flagged) —
+        # unless it sits in a different state than the sheet column says (a sheet mistake or a wrong place).
+        other_state = v["tab"] == "us" and place.get("region") and \
+            regions.state_code(place["region"]) not in (None, v.get("region"))
+        if other_state:
+            proposal["reasoning"] = (f"Found in {place['region']}, but the sheet lists it under {v.get('region')}. "
+                                     f"{proposal.get('reasoning') or ''}")
+        elif conf == "high":
             return visits.set_match(v, {**base, "state": "located"}, place=place, closed=closed)
         proposal["place"] = place
     elif place:

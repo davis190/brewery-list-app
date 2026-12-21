@@ -123,6 +123,9 @@ def test_match_policy():
                             "place": {"name": "x", "lat": 1, "lon": 2}}
     v = matching.match_visit("us:wi:ale-asylum", invoke=us_located)
     assert v["match"]["state"] == "located" and v["closed"] is True and v["place"]["lat"] == 1
+    elsewhere = lambda p: {"decision": "located", "confidence": "high", "place": {"name": "x", "region": "IN", "lat": 1, "lon": 2}}
+    v = matching.match_visit("us:wi:ale-asylum", invoke=elsewhere)
+    assert v["match"]["state"] == "needs_review" and "sheet lists it under WI" in v["match"]["proposal"]["reasoning"]
     us_maybe = lambda p: {"decision": "located", "confidence": "medium", "place": {"name": "x", "lat": 1, "lon": 2}}
     v = matching.match_visit("us:wi:ale-asylum", invoke=us_maybe)
     assert v["match"]["state"] == "needs_review"
