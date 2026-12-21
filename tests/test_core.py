@@ -247,3 +247,14 @@ def test_kbt_official_parse():
     assert a["city"] == "Louisville" and a["lat"] == 38.25 and a["region"] == "Louisville" and not a["secondary"]
     assert b["secondary"] and b.get("lat") is None
     assert not kbt.is_secondary("Buzzard’s Roost Distillery & Tasting Room")
+
+
+def test_review_places_stay_off_public_map():
+    from brewery import visits
+
+    v = {"id": "us:wi:x", "name": "X", "kind": "brewery", "tab": "us", "region": "WI",
+         "place": {"name": "X", "city": "Middlebury", "lat": 41.6, "lon": -85.7},
+         "match": {"state": "needs_review"}}
+    assert visits.public(v)["lat"] is None and visits.public(v)["city"] is None
+    v["match"] = {"state": "located"}
+    assert visits.public(v)["lat"] == 41.6

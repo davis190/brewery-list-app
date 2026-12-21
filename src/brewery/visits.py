@@ -134,7 +134,9 @@ def set_match(v: dict, match: dict, place: dict | None = None, closed: bool | No
 def public(v: dict) -> dict:
     """What the public site sees (snapshot). No match internals, no review proposals."""
     m = v.get("match") or {}
-    p = v.get("place") or {}
+    # A place still waiting in the review queue is unconfirmed (e.g. found in another state than the sheet says):
+    # keep it off the public map until an admin approves or sets it.
+    p = {} if m.get("state") == "needs_review" else (v.get("place") or {})
     fv = v.get("first_visit") or {}
     return {
         "id": v["id"], "name": v["name"], "kind": v["kind"], "tab": v["tab"], "group": v.get("group"),
