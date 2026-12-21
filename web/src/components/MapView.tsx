@@ -28,6 +28,7 @@ export default function MapView({ layers, fit = true, fitTo, center, zoom, user,
   const ready = useRef(false);
   const fitted = useRef(false);
   const userMarker = useRef<maplibregl.Marker | null>(null);
+  const latestSync = useRef<() => void>(() => {});
 
   useEffect(() => {
     if (!el.current) return;
@@ -38,7 +39,7 @@ export default function MapView({ layers, fit = true, fitTo, center, zoom, user,
       ready.current = true;
       // compact attribution starts expanded and covers small maps — start collapsed (the ⓘ still opens it)
       el.current?.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
-      sync(); onReady?.(m);
+      latestSync.current(); onReady?.(m);   // the latest render's layers, not the first render's (data may land first)
     });
     map.current = m;
     return () => { m.remove(); map.current = null; ready.current = false; };
@@ -102,6 +103,7 @@ export default function MapView({ layers, fit = true, fitTo, center, zoom, user,
     }
   }
 
+  latestSync.current = sync;
   useEffect(sync);   // every render: cheap (setData on existing sources)
 
   useEffect(() => {
