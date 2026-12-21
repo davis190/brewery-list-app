@@ -11,7 +11,7 @@ export default function Trips() {
   const [trips, setTrips] = useState<AdminTrip[] | null>(null);
   const [byId, setById] = useState<Map<string, AdminVisit>>(new Map());
   const [err, setErr] = useState<string | null>(null);
-  const [filter, setFilter] = useState<"all" | "shown" | "hidden">("all");
+  const [filter, setFilter] = useState<"all" | "unnamed" | "shown" | "hidden">("all");
   useEffect(() => {
     Promise.all([api<{ trips: AdminTrip[] }>("/trips"), api<{ visits: AdminVisit[] }>("/visits")])
       .then(([t, v]) => { setTrips(t.trips.reverse()); setById(new Map(v.visits.map((x) => [x.id, x]))); })
@@ -24,7 +24,8 @@ export default function Trips() {
   if (err) return <ErrorBox error={err} />;
   if (!trips) return <Loading />;
   const shown = trips.filter((t) => !t.hidden).length;
-  const list = trips.filter((t) => filter === "all" || (filter === "hidden") === t.hidden);
+  const unnamed = trips.filter((t) => !t.name && !t.hidden).length;
+  const list = trips.filter((t) => filter === "all" || (filter === "unnamed" ? !t.name && !t.hidden : (filter === "hidden") === t.hidden));
   return (
     <div className="trips-admin">
       <div className="card pad">
@@ -33,7 +34,8 @@ export default function Trips() {
           Milwaukee and Chicago. Name a trip, or hide one that isn't really a trip.
           Shown trips appear on each state's page. {shown} shown · {trips.length - shown} hidden.</p>
         <div className="chips">
-          {(["all", "shown", "hidden"] as const).map((f) => <button key={f} className={`chip ${filter === f ? "on" : ""}`} onClick={() => setFilter(f)}>{f[0].toUpperCase() + f.slice(1)}</button>)}
+          {(["all", "unnamed", "shown", "hidden"] as const).map((f) => <button key={f} className={`chip ${filter === f ? "on" : ""}`} onClick={() => setFilter(f)}>
+            {f[0].toUpperCase() + f.slice(1)}{f === "unnamed" ? ` (${unnamed})` : ""}</button>)}
         </div>
       </div>
       {list.map((t) => <TripEditor key={t.id} t={t} byId={byId} onSave={(b) => save(t.id, b)} />)}
