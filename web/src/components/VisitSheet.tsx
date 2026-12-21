@@ -59,7 +59,7 @@ export default function VisitSheet() {
           </Suspense>
         )}
         <dl className="facts">
-          <div><dt>First visit</dt><dd>{v.first_visit ? fmtDate(v.first_visit) : <span className="muted">Not recorded</span>}</dd></div>
+          <div><dt>First visit</dt><dd>{v.first_visit ? <>{v.first_visit_approx && "≈ "}{fmtDate(v.first_visit)}{v.first_visit_approx && <span className="muted small"> · same trip as nearby breweries</span>}</> : <span className="muted">Not recorded</span>}</dd></div>
           {v.years?.length ? <div><dt>Trips</dt><dd>{v.years.join(", ")}</dd></div> : null}
           <div><dt>Ashley</dt><dd>{v.ashley ? "Been here too" : <span className="muted">Not yet</span>}</dd></div>
           {v.rating ? <div><dt>Rating</dt><dd className="stars-ro" aria-label={`${v.rating} of 5`}>{"★".repeat(Math.round(v.rating))}<span>{"★".repeat(5 - Math.round(v.rating))}</span></dd></div> : null}

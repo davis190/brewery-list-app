@@ -49,9 +49,10 @@ export function extractStays(json: unknown): StayPoint[] {
 export interface Proposal { id: string; name: string; current: string | null; date: string; times: number;
   evidence: string; distance: number }
 
-/** Earliest stay within `radius` m (and ≥ minMinutes) of each place → a proposed first-visit date. */
+/** Earliest stay within `radius` m (and ≥ minMinutes) of each place → a proposed first-visit date.
+ *  A visit may appear several times (current + former addresses, `label` says which); the earliest stay wins. */
 export function propose(stays: StayPoint[], places: { id: string; name: string; lat: number; lon: number;
-  current: string | null }[], radius = 120, minMinutes = 15): Proposal[] {
+  current: string | null; label?: string }[], radius = 120, minMinutes = 15): Proposal[] {
   const cell = (lat: number, lon: number) => `${Math.floor(lat * 100)}:${Math.floor(lon * 100)}`;   // ~1 km
   const grid = new Map<string, StayPoint[]>();
   for (const s of stays) {
@@ -59,7 +60,7 @@ export function propose(stays: StayPoint[], places: { id: string; name: string; 
     const k = cell(s.lat, s.lon);
     (grid.get(k) ?? grid.set(k, []).get(k)!).push(s);
   }
-  const out: Proposal[] = [];
+  const best = new Map<string, { p: (typeof places)[number]; first: { s: StayPoint; d: number }; times: number }>();
   for (const p of places) {
     const near: { s: StayPoint; d: number }[] = [];
     const la = Math.floor(p.lat * 100), lo = Math.floor(p.lon * 100);
@@ -71,10 +72,13 @@ export function propose(stays: StayPoint[], places: { id: string; name: string; 
     }
     if (!near.length) continue;
     near.sort((a, b) => a.s.start.localeCompare(b.s.start));
-    const first = near[0];
-    out.push({ id: p.id, name: p.name, current: p.current, date: localDate(first.s.start), times: near.length,
-      distance: Math.round(first.d),
-      evidence: `Timeline: ${first.s.minutes ?? "?"} min stay ${Math.round(first.d)} m away${first.s.name ? ` (${first.s.name})` : ""}; ${near.length} visit${near.length === 1 ? "" : "s"} total` });
+    const prev = best.get(p.id);
+    const times = (prev?.times ?? 0) + near.length;
+    if (!prev || near[0].s.start < prev.first.s.start) best.set(p.id, { p, first: near[0], times });
+    else prev.times = times;
   }
-  return out.sort((a, b) => a.name.localeCompare(b.name));
+  return [...best.values()].map(({ p, first, times }) => ({
+    id: p.id, name: p.name, current: p.current, date: localDate(first.s.start), times, distance: Math.round(first.d),
+    evidence: `Timeline: ${first.s.minutes ?? "?"} min stay ${Math.round(first.d)} m away${p.label ? ` from ${p.label}` : ""}${first.s.name ? ` (${first.s.name})` : ""}; ${times} visit${times === 1 ? "" : "s"} total`,
+  })).sort((a, b) => a.name.localeCompare(b.name));
 }

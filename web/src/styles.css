@@ -437,3 +437,7 @@ button.cand:hover { border-color: var(--fill); }
   .tile.hit.hot { background: color-mix(in srgb, #f2b632 calc((var(--heat) - .5) * 200%), #d09a2a); color: #14213d; }
   :root { --tile-0: #3b3218; --tile-1: #f2b632; }
 }
+.suggest-h { margin: 22px 2px 8px; }
+.suggest .list { margin-top: 8px; }
+.suggest .row input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); flex: none; }
+.trip-chips { margin-top: 8px; }

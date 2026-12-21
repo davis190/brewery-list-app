@@ -2,6 +2,7 @@
 
   match            one visit → {decision, candidate_id, closed, confidence, reasoning, place(+lat/lon), sources}
   bourbon_catalog  → {distilleries: [...], sources, notes}
+  history          one brewery → {former_locations: [{address, city, ..., lat, lon}], confidence, sources, summary}
 
 The agent holds read-only tools (directory search, web search, page fetch). Coordinates come from Amazon Location
 geocoding in code, never from the model.
@@ -140,7 +141,33 @@ def bourbon_catalog(_payload: dict) -> dict:
     return out
 
 
-TASKS = {"match": match, "bourbon_catalog": bourbon_catalog}
+def history(payload: dict) -> dict:
+    """Former taproom addresses (moved / original / second taproom), each geocoded in code."""
+    v = payload["visit"]
+    p = v.get("place") or {}
+    user = (f"Brewery: {v['name']!r}\nCurrent: {', '.join(x for x in (p.get('address'), p.get('city'), p.get('region') or v.get('region'), p.get('country')) if x)}\n"
+            f"Website: {p.get('website') or 'unknown'}\nList: {v.get('region') or v.get('group')}")
+    agent = _agent("catalog", _prompt("history"), [t for t in _tools(set()) if t.tool_name != "search_directory"])
+    res = agent(user)
+    out = _json(str(res))
+    if not out:
+        return {"error": "no JSON in model reply"}
+    locs = []
+    for loc in (out.get("former_locations") or [])[:6]:
+        if not (loc.get("address") and loc.get("city")):
+            continue
+        q = ", ".join(x for x in (loc.get("address"), loc.get("city"), loc.get("region"), loc.get("country")) if x)
+        hit = geo.geocode(q, loc.get("country") or "US")
+        if hit:
+            locs.append({**{k: loc.get(k) for k in ("address", "city", "region", "country", "years", "note")},
+                         "lat": hit["lat"], "lon": hit["lon"], "geocoded": hit.get("label")})
+    out["former_locations"] = locs
+    out["model"] = settings.MODELS["catalog"]
+    out["usage"] = _usage(res)
+    return out
+
+
+TASKS = {"match": match, "bourbon_catalog": bourbon_catalog, "history": history}
 
 
 def handle(payload: dict) -> dict:

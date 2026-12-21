@@ -1,7 +1,8 @@
 """Visits: one row per place in the sheet, plus the app-owned fields the sheet doesn't have.
 
 Sheet-owned: name, tab, group, region, ashley (from colour), years (bourbon), seen_first/seen_last, archived.
-App-owned:   first_visit {date, source, evidence}, notes, rating, ashley_override, match, place, closed.
+App-owned:   first_visit {date, source, evidence}, notes, rating, ashley_override, match, place, closed,
+             alt_locations [{address, city, years, note, lat, lon}] (former taprooms — used to match location history).
 Visit ids are stable: <tab>:<region or group slug>:<name slug>. A rename in the sheet is a new id; the old row is
 archived and, when the names are clearly the same place, its app-owned fields carry over (noted in the sync).
 """
@@ -12,7 +13,7 @@ from brewery import db, names, settings
 from brewery.sheet import Entry
 
 PK = "VISIT"
-APP_FIELDS = ("first_visit", "notes", "rating", "ashley_override", "match", "place", "closed")
+APP_FIELDS = ("first_visit", "notes", "rating", "ashley_override", "match", "place", "closed", "alt_locations")
 
 # match.state: pending → matched | located | needs_review | unmatched | failed
 AUTO_STATES = {"matched", "located"}
@@ -141,7 +142,8 @@ def public(v: dict) -> dict:
     return {
         "id": v["id"], "name": v["name"], "kind": v["kind"], "tab": v["tab"], "group": v.get("group"),
         "region": v.get("region"), "ashley": ashley(v), "years": v.get("years"),
-        "first_visit": fv.get("date"), "seen_first": v.get("seen_first"),
+        "first_visit": fv.get("date"), "first_visit_approx": fv.get("source") == "nearby_trip",
+        "seen_first": v.get("seen_first"),
         "ref": m.get("ref") if m.get("state") == "matched" else None,
         "status": m.get("state"), "closed": bool(v.get("closed")),
         "city": p.get("city"), "country": p.get("country"), "address": p.get("address"),

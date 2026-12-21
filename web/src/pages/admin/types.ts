@@ -14,6 +14,7 @@ export interface AdminVisit {
   ashley_sheet: boolean; ashley_override: boolean | null; years?: number[]; seen_first?: string | null; seen_last?: string;
   archived?: boolean; archived_at?: string; first_visit?: { date: string; source: string; evidence?: string | null } | null;
   notes?: string | null; rating?: number | null; closed?: boolean; match?: Match; place?: Place; renamed_from?: string;
+  alt_locations?: { address: string; city: string; years?: string; note?: string; lat: number; lon: number }[];
 }
 export interface Run { id: string; kind: "sheet" | "ba" | "bourbon"; trigger: string; status: string; started_at: string;
   finished_at?: string; counts: Record<string, number>; notes: string[]; pending?: number }

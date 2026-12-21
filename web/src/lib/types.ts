@@ -1,7 +1,7 @@
 export type Tab = "us" | "intl" | "bourbon";
 export interface Visit {
   id: string; name: string; kind: "brewery" | "bourbon"; tab: Tab; group: string | null; region: string | null;
-  ashley: boolean; years: number[] | null; first_visit: string | null; seen_first: string | null;
+  ashley: boolean; years: number[] | null; first_visit: string | null; first_visit_approx?: boolean; seen_first: string | null;
   ref: { type: "ba" | "bourbon"; id: string; state?: string } | null; status: string | null; closed: boolean;
   city: string | null; country: string | null; address: string | null; lat: number | null; lon: number | null;
   website: string | null; place_name: string | null; notes: string | null; rating: number | null; archived: boolean;

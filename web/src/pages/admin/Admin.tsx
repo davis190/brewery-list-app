@@ -6,6 +6,7 @@ import { isLoggedIn, loadConfig, login, logout } from "../../lib/auth";
 import { ADMIN_ORIGIN, isAdminHost } from "../../lib/site";
 import Review from "./Review";
 import Sync from "./Sync";
+import DateSuggestions from "./DateSuggestions";
 import TimelineImport from "./TimelineImport";
 import Visits from "./Visits";
 
@@ -43,6 +44,7 @@ export default function Admin() {
         <NavLink to="/admin/visits">Visits</NavLink>
         <NavLink to="/admin/sync">Sync</NavLink>
         <NavLink to="/admin/timeline">Timeline import</NavLink>
+        <NavLink to="/admin/dates">Date suggestions</NavLink>
       </nav>
       <Routes>
         <Route index element={<Navigate to={reviewN ? "review" : "visits"} replace />} />
@@ -51,6 +53,7 @@ export default function Admin() {
         <Route path="visits/:id" element={<Visits />} />
         <Route path="sync" element={<Sync />} />
         <Route path="timeline" element={<TimelineImport />} />
+        <Route path="dates" element={<DateSuggestions />} />
       </Routes>
     </div>
   );

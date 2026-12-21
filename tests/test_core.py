@@ -258,3 +258,15 @@ def test_review_places_stay_off_public_map():
     assert visits.public(v)["lat"] is None and visits.public(v)["city"] is None
     v["match"] = {"state": "located"}
     assert visits.public(v)["lat"] == 41.6
+
+
+def test_first_visit_merge_rules():
+    from brewery.handlers.admin_api import _keep_reason as keep
+
+    assert keep("2015-02-15", "timeline", "2015-02", "nearby_trip")            # a guess never blurs a real date
+    assert keep("2015-02", "nearby_trip", "2015-02-15", "timeline") is None     # more precise wins
+    assert keep("2015-02", "nearby_trip", "2016-07-01", "timeline") is None     # real evidence beats a trip guess
+    assert keep("2017-07-10", "timeline", "2016-05", "nearby_trip") is None     # earlier wins
+    assert keep("2016-05", "nearby_trip", "2017-01", "nearby_trip")             # later guess loses
+    assert keep("2015", "sheet_year", "2015-06-01", "timeline") is None
+    assert keep("2015-06-01", "manual", "2014-01-01", "timeline")               # manual stays

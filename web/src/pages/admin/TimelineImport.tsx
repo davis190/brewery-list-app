@@ -16,8 +16,12 @@ export default function TimelineImport() {
   const [result, setResult] = useState<string | null>(null);
   useEffect(() => { api<{ visits: AdminVisit[] }>("/visits").then((r) => setVisits(r.visits)).catch((e) => setErr(e.message)); }, []);
 
-  const places = () => (visits ?? []).filter((v) => !v.archived && v.place?.lat != null)
-    .map((v) => ({ id: v.id, name: v.name, lat: v.place!.lat!, lon: v.place!.lon!, current: v.first_visit?.date ?? null }));
+  // current address + any researched former taproom addresses (moved / original / closed second taproom)
+  const places = () => (visits ?? []).filter((v) => !v.archived && (v.place?.lat != null || v.alt_locations?.length)).flatMap((v) => [
+    ...(v.place?.lat != null ? [{ id: v.id, name: v.name, lat: v.place.lat, lon: v.place.lon!, current: v.first_visit?.date ?? null }] : []),
+    ...(v.alt_locations ?? []).map((a) => ({ id: v.id, name: v.name, lat: a.lat, lon: a.lon, current: v.first_visit?.date ?? null,
+      label: `former location ${a.address}${a.years ? ` (${a.years})` : ""}` })),
+  ]);
 
   const rerun = (s = stays, r = radius) => {
     const p = propose(s, places(), r);
@@ -56,7 +60,8 @@ export default function TimelineImport() {
 
   if (err) return <ErrorBox error={err} />;
   if (!visits) return <Loading />;
-  const located = places().length;
+  const located = new Set(places().map((p) => p.id)).size;
+  const formers = (visits ?? []).reduce((n, v) => n + (v.alt_locations?.length ?? 0), 0);
   return (
     <div className="timeline-import">
       <div className="card pad">
@@ -67,7 +72,7 @@ export default function TimelineImport() {
           <li>Choose the file(s) below. They're read <b>in this browser only</b> — your location history isn't uploaded.
             Only the dates you approve are saved.</li>
         </ol>
-        <p className="muted small">{located} of {visits.filter((v) => !v.archived).length} visits have a map location to compare against.</p>
+        <p className="muted small">{located} of {visits.filter((v) => !v.archived).length} visits have a map location to compare against, plus {formers} researched former addresses (breweries that moved or closed a taproom).</p>
         <input type="file" accept=".json,application/json" multiple onChange={(e) => onFiles(e.target.files)} />
         {status && <p className="muted">{status}</p>}
         {result && <p className="ok">{result}</p>}

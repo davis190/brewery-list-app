@@ -62,7 +62,7 @@ export function VisitRow({ v, showRegion = false, badge }: { v: Visit; showRegio
         </span>
         <span className="row-sub">
           {where || <span className="muted">Location pending</span>}
-          {v.first_visit && <> · {fmtDate(v.first_visit)}</>}
+          {v.first_visit && <> · {v.first_visit_approx && "≈ "}{fmtDate(v.first_visit)}</>}
           {v.rating ? <> · <span className="row-stars">{"★".repeat(Math.round(v.rating))}</span></> : null}
         </span>
         {v.notes && <span className="row-note">{v.notes}</span>}

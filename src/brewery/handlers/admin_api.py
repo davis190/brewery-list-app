@@ -104,6 +104,20 @@ def patch_visit(v: dict, b: dict) -> dict:
     return v
 
 
+def _keep_reason(cur: str, cur_src: str | None, new: str, new_src: str) -> str | None:
+    """Why the current first-visit date stays (None → replace it). Dates may be YYYY, YYYY-MM or YYYY-MM-DD."""
+    if cur_src == "manual":
+        return "has a manual date"
+    if cur_src == "nearby_trip" and new_src != "nearby_trip":
+        return None                                    # real evidence beats a guess from a nearby trip
+    n = min(len(cur), len(new))
+    if new[:n] < cur[:n]:
+        return None                                    # earlier
+    if new[:n] == cur[:n] and len(new) > len(cur):
+        return None                                    # same period, more precise
+    return "existing date is earlier or as precise"
+
+
 def first_visits(b: dict) -> dict:
     items = b.get("items") or []
     overwrite = bool(b.get("overwrite"))
@@ -115,13 +129,10 @@ def first_visits(b: dict) -> dict:
             continue
         cur = (v.get("first_visit") or {}).get("date")
         new = it.get("date") or ""
-        # Keep an existing manual date unless overwriting; a precise date beats a year from the sheet.
         cur_src = (v.get("first_visit") or {}).get("source")
-        if cur and not overwrite and cur_src == "manual":
-            skipped.append({"id": v["id"], "why": "has a manual date"})
-            continue
-        if cur and not overwrite and len(cur) >= len(new) and cur <= new:
-            skipped.append({"id": v["id"], "why": "existing date is earlier"})
+        why = None if overwrite or not cur else _keep_reason(cur, cur_src, new, it.get("source") or "timeline")
+        if why:
+            skipped.append({"id": v["id"], "why": why})
             continue
         v["first_visit"] = _first_visit(new, it.get("source") or "timeline", it.get("evidence"))
         visits.save(v)
