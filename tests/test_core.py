@@ -204,3 +204,25 @@ def test_sync_job_and_finalize(monkeypatch):
 
 
 matching.__dict__["_orig"] = matching.match_visit
+
+
+def test_agent_stream_parsing():
+    from brewery import agentcore
+
+    class Body:
+        def __init__(self, lines):
+            self.lines = lines
+
+        def iter_lines(self):
+            return iter(self.lines)
+
+        def read(self):
+            return b'{"result": {"decision": "match"}}'
+
+    sse = {"contentType": "text/event-stream", "response": Body([b'data: {"heartbeat": true}', b"",
+                                                                  b'data: {"result": {"distilleries": [1]}}'])}
+    assert agentcore.read_result(sse) == {"distilleries": [1]}
+    dbl = {"contentType": "text/event-stream", "response": Body([b'data: "{\\"result\\": {\\"x\\": 1}}"'])}
+    assert agentcore.read_result(dbl) == {"x": 1}
+    assert agentcore.read_result({"contentType": "application/json", "response": Body([])}) == {"decision": "match"}
+    assert "error" in agentcore.read_result({"contentType": "text/event-stream", "response": Body([b"data: {}"])})

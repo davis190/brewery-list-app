@@ -28,4 +28,29 @@ def invoke(payload: dict) -> dict:
     session = f"{payload.get('task', 'task')}-{uuid.uuid4().hex}"     # ≥ 33 chars, one session per task
     resp = _client().invoke_agent_runtime(agentRuntimeArn=arn, qualifier="DEFAULT", runtimeSessionId=session,
                                           payload=json.dumps(payload).encode())
-    return json.loads(resp["response"].read())
+    return read_result(resp)
+
+
+def read_result(resp: dict) -> dict:
+    """The runtime streams SSE (heartbeats, then {"result": ...}); plain JSON is accepted too."""
+    body = resp["response"]
+    if "text/event-stream" not in (resp.get("contentType") or ""):
+        out = json.loads(body.read())
+        return out.get("result", out) if isinstance(out, dict) else {"error": "unexpected reply"}
+    result = None
+    for raw in body.iter_lines():
+        line = raw.decode("utf-8", "replace").strip()
+        if not line.startswith("data:"):
+            continue
+        try:
+            ev = json.loads(line[5:].strip())
+        except json.JSONDecodeError:
+            continue
+        if isinstance(ev, str):            # some SDK versions double-encode events
+            try:
+                ev = json.loads(ev)
+            except json.JSONDecodeError:
+                continue
+        if isinstance(ev, dict) and "result" in ev:
+            result = ev["result"]
+    return result if isinstance(result, dict) else {"error": "agent stream ended without a result"}
