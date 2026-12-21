@@ -12,3 +12,4 @@ web/public/config.json
 packaged.yaml
 params.json
 web/public/data/
+web/tsconfig.tsbuildinfo
