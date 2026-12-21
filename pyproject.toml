@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "brewery"
+version = "2.0.0"
+description = "Brewery + bourbon trail visit tracker: sheet import, agentic matching, public site + admin"
+requires-python = ">=3.13"
+# Lambdas need only boto3 (from the runtime). The AgentCore Runtime zip is built from infra/requirements-agent.txt.
+dependencies = ["boto3>=1.35"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+brewery = ["config/*.yaml", "prompts/*.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "."]
+
+[tool.ruff]
+line-length = 110
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "RUF"]
+ignore = ["S101", "S311", "E501", "RUF001", "RUF002", "RUF003", "B008"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S", "B", "E731"]
+"evals/*" = ["S"]
+"scripts/*" = ["S"]

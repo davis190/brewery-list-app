@@ -1,0 +1,619 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >-
+  brewery — brewery + bourbon trail tracker. Sheet import, agentic matching (AgentCore Runtime + Bedrock + web
+  search), public site from static snapshots (S3 + CloudFront), admin (Cognito Google → HTTP API → Lambda).
+
+Parameters:
+  Stage:
+    Type: String
+    Default: prod
+  SsmPrefix:
+    Type: String
+    Default: /brewery-app
+    Description: SSM path holding sheet-id, api-key, web/admin_emails, web/google_client_id, google-oauth
+  AgentCodeBucket:
+    Type: String
+  AgentCodeKey:
+    Type: String
+  SiteCodeKey:
+    Type: String
+    Default: ""
+  SiteAliases:
+    Type: CommaDelimitedList
+    Default: "brewery.claytondavis.dev,ashley-brewery.claytondavis.dev,bourbon.claytondavis.dev,bourbontrail.claytondavis.dev"
+  AdminDomain:
+    Type: String
+    Default: brewery.claytondavis.dev
+  SiteCertificateArn:
+    Type: String
+    Default: arn:aws:acm:us-east-1:143237551823:certificate/43ff280b-d83a-4af0-99ba-31695ea4d71b
+    Description: "*.claytondavis.dev (us-east-1)"
+  AuthDomainPrefix:
+    Type: String
+    Default: brewery-claytondavis
+  GoogleEnabled:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: true once SSM web/google_client_id + google-oauth exist
+  AlertEmail:
+    Type: AWS::SSM::Parameter::Value<String>
+    Default: /brewery-app/alert_email
+  MonthlyBudgetUsd:
+    Type: Number
+    Default: 15
+
+Conditions:
+  HasSite: !Not [!Equals [!Ref SiteCodeKey, ""]]
+  HasGoogle: !Equals [!Ref GoogleEnabled, "true"]
+
+Globals:
+  Function:
+    Runtime: python3.13
+    Architectures: [arm64]
+    CodeUri: ../src
+    MemorySize: 512
+    Timeout: 30
+    Environment:
+      Variables:
+        STAGE: !Ref Stage
+        SSM_PREFIX: !Ref SsmPrefix
+        DATA_TABLE: !Ref DataTable
+        SITE_BUCKET: !Ref SiteBucket
+        ALERT_TOPIC: !Ref AlertTopic
+        MATCH_QUEUE_URL: !Ref MatchQueue
+        AGENT_RUNTIME_ARN: !GetAtt AgentRuntime.AgentRuntimeArn
+        JOBS_FUNCTION: !Sub brewery-${Stage}-jobs
+
+Resources:
+  # ── data ──────────────────────────────────────────────────────────────────
+  DataTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+        - { AttributeName: sk, KeyType: RANGE }
+      PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true }
+      SSESpecification: { SSEEnabled: true }
+
+  MatchDLQ:
+    Type: AWS::SQS::Queue
+    Properties: { MessageRetentionPeriod: 1209600 }
+
+  MatchQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      VisibilityTimeout: 960
+      MessageRetentionPeriod: 86400
+      RedrivePolicy: { deadLetterTargetArn: !GetAtt MatchDLQ.Arn, maxReceiveCount: 2 }
+
+  AlertTopic:
+    Type: AWS::SNS::Topic
+    Properties: { DisplayName: Brewery app }
+
+  AlertEmailSubscription:
+    Type: AWS::SNS::Subscription
+    Properties: { TopicArn: !Ref AlertTopic, Protocol: email, Endpoint: !Ref AlertEmail }
+
+  AlertTopicPolicy:
+    Type: AWS::SNS::TopicPolicy
+    Properties:
+      Topics: [!Ref AlertTopic]
+      PolicyDocument:
+        Statement:
+          - Effect: Allow
+            Principal: { Service: [budgets.amazonaws.com, cloudwatch.amazonaws.com] }
+            Action: sns:Publish
+            Resource: !Ref AlertTopic
+
+  # ── AgentCore Runtime (Strands, direct code deploy) ───────────────────────
+  AgentRuntimeRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: bedrock-agentcore.amazonaws.com }
+            Action: sts:AssumeRole
+            Condition: { StringEquals: { "aws:SourceAccount": !Ref AWS::AccountId } }
+      Policies:
+        - PolicyName: agent-runtime
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [bedrock:InvokeModel, bedrock:InvokeModelWithResponseStream]
+                Resource:
+                  - arn:aws:bedrock:*::foundation-model/*
+                  - !Sub arn:aws:bedrock:*:${AWS::AccountId}:inference-profile/*
+              - Effect: Allow
+                Action: aws-marketplace:ViewSubscriptions
+                Resource: "*"
+              - Effect: Allow
+                Action: [bedrock-agentcore:GetWorkloadAccessToken, bedrock-agentcore:GetWorkloadAccessTokenForJWT,
+                         bedrock-agentcore:GetWorkloadAccessTokenForUserId]
+                Resource:
+                  - !Sub arn:aws:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:workload-identity-directory/default
+                  - !Sub arn:aws:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:workload-identity-directory/default/workload-identity/*
+              - Effect: Allow
+                Action: bedrock-agentcore:InvokeWebSearch
+                Resource: !Sub arn:aws:bedrock-agentcore:${AWS::Region}:aws:tool/web-search.v1
+              - Effect: Allow
+                Action: geo-places:Geocode
+                Resource: !Sub arn:aws:geo-places:${AWS::Region}::provider/default
+              - Effect: Allow      # read-only: directory + catalog lookups
+                Action: [dynamodb:GetItem, dynamodb:Query]
+                Resource: !GetAtt DataTable.Arn
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub arn:aws:s3:::${AgentCodeBucket}/*
+              - Effect: Allow
+                Action: [logs:CreateLogGroup, logs:CreateLogStream, logs:PutLogEvents, logs:DescribeLogStreams,
+                         logs:DescribeLogGroups]
+                Resource: "*"
+              - Effect: Allow
+                Action: cloudwatch:PutMetricData
+                Resource: "*"
+                Condition: { StringEquals: { "cloudwatch:namespace": bedrock-agentcore } }
+
+  AgentRuntime:
+    Type: AWS::BedrockAgentCore::Runtime
+    Properties:
+      AgentRuntimeName: !Sub brewery_${Stage}
+      Description: brewery matcher + bourbon catalog builder (Strands)
+      RoleArn: !GetAtt AgentRuntimeRole.Arn
+      AgentRuntimeArtifact:
+        CodeConfiguration:
+          Code:
+            S3: { Bucket: !Ref AgentCodeBucket, Prefix: !Ref AgentCodeKey }
+          Runtime: PYTHON_3_13
+          EntryPoint: [main.py]
+      NetworkConfiguration: { NetworkMode: PUBLIC }
+      LifecycleConfiguration:
+        IdleRuntimeSessionTimeout: 120
+        MaxLifetime: 3600
+      EnvironmentVariables:
+        STAGE: !Ref Stage
+        SSM_PREFIX: !Ref SsmPrefix
+        DATA_TABLE: !Ref DataTable
+
+  # ── jobs: sheet sync, BA import, bourbon rebuild ──────────────────────────
+  JobsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub brewery-${Stage}-jobs
+      Handler: brewery.handlers.jobs.handler
+      MemorySize: 1536
+      Timeout: 900
+      LoggingConfig: { LogGroup: !Ref JobsLogs }
+      Environment:
+        Variables:
+          DISTRIBUTION_ID: !Ref SiteDistribution
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref DataTable }
+        - SQSSendMessagePolicy: { QueueName: !GetAtt MatchQueue.QueueName }
+        - SNSPublishMessagePolicy: { TopicName: !GetAtt AlertTopic.TopicName }
+        - S3CrudPolicy: { BucketName: !Ref SiteBucket }
+        - Statement:
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SsmPrefix}/*
+            - Effect: Allow
+              Action: cloudfront:CreateInvalidation
+              Resource: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${SiteDistribution}
+            - Effect: Allow
+              Action: bedrock-agentcore:InvokeAgentRuntime
+              Resource: [!GetAtt AgentRuntime.AgentRuntimeArn, !Sub "${AgentRuntime.AgentRuntimeArn}/*"]
+            - Effect: Allow
+              Action: geo-places:Geocode
+              Resource: !Sub arn:aws:geo-places:${AWS::Region}::provider/default
+      Events:
+        MonthlyBaImport:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: cron(0 6 1 * ? *)
+            Input: '{"job": "ba_import", "trigger": "schedule"}'
+        MonthlySheetSync:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: cron(0 7 1 * ? *)
+            Input: '{"job": "sync", "trigger": "schedule"}'
+        QuarterlyBourbon:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: cron(0 8 2 1,4,7,10 ? *)
+            Input: '{"job": "bourbon_rebuild", "trigger": "schedule"}'
+
+  MatchWorkerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub brewery-${Stage}-match-worker
+      Handler: brewery.handlers.match_worker.handler
+      Timeout: 900
+      LoggingConfig: { LogGroup: !Ref MatchLogs }
+      Environment:
+        Variables:
+          DISTRIBUTION_ID: !Ref SiteDistribution
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref DataTable }
+        - SNSPublishMessagePolicy: { TopicName: !GetAtt AlertTopic.TopicName }
+        - S3CrudPolicy: { BucketName: !Ref SiteBucket }
+        - Statement:
+            - Effect: Allow
+              Action: cloudfront:CreateInvalidation
+              Resource: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${SiteDistribution}
+            - Effect: Allow
+              Action: bedrock-agentcore:InvokeAgentRuntime
+              Resource: [!GetAtt AgentRuntime.AgentRuntimeArn, !Sub "${AgentRuntime.AgentRuntimeArn}/*"]
+            - Effect: Allow
+              Action: geo-places:Geocode
+              Resource: !Sub arn:aws:geo-places:${AWS::Region}::provider/default
+      Events:
+        Queue:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt MatchQueue.Arn
+            BatchSize: 1
+            ScalingConfig: { MaximumConcurrency: 3 }
+
+  # ── admin: Cognito (Google), HTTP API (JWT) ───────────────────────────────
+  WebUserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub brewery-${Stage}-admin
+      UsernameAttributes: [email]
+      AutoVerifiedAttributes: [email]
+      LambdaConfig: { PreSignUp: !GetAtt WebPreSignUpFunction.Arn }
+      Schema:
+        - { Name: email, AttributeDataType: String, Mutable: true, Required: true }
+
+  WebGoogleIdpFunction:
+    Type: AWS::Serverless::Function
+    Condition: HasGoogle
+    Properties:
+      FunctionName: !Sub brewery-${Stage}-google-idp
+      Handler: brewery.handlers.cognito_google.handler
+      MemorySize: 256
+      LoggingConfig: { LogGroup: !Ref WebAuthLogs }
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource:
+                - !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SsmPrefix}/web/google_client_id
+                - !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SsmPrefix}/google-oauth
+            - Effect: Allow
+              Action: [cognito-idp:CreateIdentityProvider, cognito-idp:UpdateIdentityProvider,
+                       cognito-idp:DescribeIdentityProvider, cognito-idp:DeleteIdentityProvider]
+              Resource: !GetAtt WebUserPool.Arn
+
+  WebGoogleIdp:
+    Type: AWS::CloudFormation::CustomResource
+    Condition: HasGoogle
+    Properties:
+      ServiceToken: !GetAtt WebGoogleIdpFunction.Arn
+      UserPoolId: !Ref WebUserPool
+      ClientIdParam: !Sub ${SsmPrefix}/web/google_client_id
+      SecretParam: !Sub ${SsmPrefix}/google-oauth
+      Version: "1"
+
+  WebUserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref WebUserPool
+      ClientName: !Sub brewery-${Stage}-admin
+      GenerateSecret: false
+      AllowedOAuthFlowsUserPoolClient: true
+      AllowedOAuthFlows: [code]
+      AllowedOAuthScopes: [openid, email]
+      CallbackURLs:
+        - !Sub "https://${AdminDomain}/auth/callback"
+        - http://localhost:5173/auth/callback
+      LogoutURLs:
+        - !Sub "https://${AdminDomain}/"
+        - http://localhost:5173/
+      # GetAtt (not a literal) so the client waits for the Google IdP custom resource when it exists
+      SupportedIdentityProviders: !If [HasGoogle, [!GetAtt WebGoogleIdp.ProviderName], [COGNITO]]
+      ExplicitAuthFlows: [ALLOW_REFRESH_TOKEN_AUTH]
+      PreventUserExistenceErrors: ENABLED
+      AccessTokenValidity: 1
+      IdTokenValidity: 1
+      RefreshTokenValidity: 30
+      TokenValidityUnits: { AccessToken: hours, IdToken: hours, RefreshToken: days }
+
+  WebUserPoolDomain:
+    Type: AWS::Cognito::UserPoolDomain
+    Properties:
+      UserPoolId: !Ref WebUserPool
+      Domain: !Ref AuthDomainPrefix
+
+  WebPreSignUpFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub brewery-${Stage}-presignup
+      Handler: brewery.handlers.web_auth.handler
+      MemorySize: 256
+      Timeout: 5
+      LoggingConfig: { LogGroup: !Ref WebAuthLogs }
+      Environment:
+        Variables:
+          SITE_BUCKET: ""
+          ALERT_TOPIC: ""
+          MATCH_QUEUE_URL: ""
+          AGENT_RUNTIME_ARN: ""
+          DATA_TABLE: ""
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SsmPrefix}/web/admin_emails
+
+  WebPreSignUpPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !GetAtt WebPreSignUpFunction.Arn
+      Principal: cognito-idp.amazonaws.com
+      SourceArn: !GetAtt WebUserPool.Arn
+
+  WebApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      DefaultRouteSettings: { ThrottlingBurstLimit: 20, ThrottlingRateLimit: 10 }
+      Auth:
+        DefaultAuthorizer: Cognito
+        Authorizers:
+          Cognito:
+            IdentitySource: $request.header.Authorization
+            JwtConfiguration:
+              issuer: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${WebUserPool}"
+              audience: [!Ref WebUserPoolClient]
+
+  AdminApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub brewery-${Stage}-admin-api
+      Handler: brewery.handlers.admin_api.handler
+      MemorySize: 1024
+      Timeout: 29
+      LoggingConfig: { LogGroup: !Ref AdminApiLogs }   # no DISTRIBUTION_ID: it would be a cycle (CF → API → fn);
+                                                        # snapshots carry max-age=60, so public data lags ≤ 1 min
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref DataTable }
+        - SQSSendMessagePolicy: { QueueName: !GetAtt MatchQueue.QueueName }
+        - S3CrudPolicy: { BucketName: !Ref SiteBucket }
+        - Statement:
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SsmPrefix}/web/admin_emails
+            - Effect: Allow
+              Action: lambda:InvokeFunction
+              Resource: !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:brewery-${Stage}-jobs
+            - Effect: Allow
+              Action: geo-places:Geocode
+              Resource: !Sub arn:aws:geo-places:${AWS::Region}::provider/default
+      Events:
+        Api:
+          Type: HttpApi
+          Properties: { ApiId: !Ref WebApi, Path: "/api/admin/{proxy+}", Method: ANY }
+
+  # ── site: S3 + CloudFront ─────────────────────────────────────────────────
+  SiteBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration: [{ ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 } }]
+
+  SiteOac:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub brewery-${Stage}-site
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  SiteBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref SiteBucket
+      PolicyDocument:
+        Statement:
+          - Effect: Allow
+            Principal: { Service: cloudfront.amazonaws.com }
+            Action: s3:GetObject
+            Resource: !Sub "${SiteBucket.Arn}/*"
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${SiteDistribution}"
+
+  SiteSpaRewrite:
+    Type: AWS::CloudFront::Function
+    Properties:
+      Name: !Sub brewery-${Stage}-spa-rewrite
+      AutoPublish: true
+      FunctionConfig: { Comment: Serve index.html for client-side routes, Runtime: cloudfront-js-2.0 }
+      FunctionCode: |
+        function handler(event) {
+          var r = event.request;
+          if (r.uri.indexOf('.') === -1) { r.uri = '/index.html'; }
+          return r;
+        }
+
+  SiteHeaders:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Sub brewery-${Stage}-site-headers
+        SecurityHeadersConfig:
+          ContentSecurityPolicy:
+            Override: true
+            ContentSecurityPolicy: !Sub "default-src 'self'; connect-src 'self' https://${AuthDomainPrefix}.auth.${AWS::Region}.amazoncognito.com https://tiles.openfreemap.org; img-src 'self' data: blob: https://tiles.openfreemap.org; style-src 'self' 'unsafe-inline'; script-src 'self'; worker-src 'self' blob:; font-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://${AuthDomainPrefix}.auth.${AWS::Region}.amazoncognito.com"
+          ContentTypeOptions: { Override: true }
+          FrameOptions: { FrameOption: DENY, Override: true }
+          ReferrerPolicy: { ReferrerPolicy: strict-origin-when-cross-origin, Override: true }
+          StrictTransportSecurity: { AccessControlMaxAgeSec: 63072000, IncludeSubdomains: false, Override: true }
+
+  SiteDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: !Sub brewery-${Stage} site
+        Aliases: !Ref SiteAliases
+        ViewerCertificate:
+          AcmCertificateArn: !Ref SiteCertificateArn
+          SslSupportMethod: sni-only
+          MinimumProtocolVersion: TLSv1.2_2021
+        HttpVersion: http2and3
+        PriceClass: PriceClass_100
+        DefaultRootObject: index.html
+        Origins:
+          - Id: site
+            DomainName: !GetAtt SiteBucket.RegionalDomainName
+            OriginAccessControlId: !Ref SiteOac
+            S3OriginConfig: { OriginAccessIdentity: "" }
+          - Id: api
+            DomainName: !Sub "${WebApi}.execute-api.${AWS::Region}.amazonaws.com"
+            CustomOriginConfig: { OriginProtocolPolicy: https-only, OriginSSLProtocols: [TLSv1.2] }
+        DefaultCacheBehavior:
+          TargetOriginId: site
+          ViewerProtocolPolicy: redirect-to-https
+          Compress: true
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6          # CachingOptimized (honours max-age)
+          ResponseHeadersPolicyId: !Ref SiteHeaders
+          FunctionAssociations:
+            - EventType: viewer-request
+              FunctionARN: !GetAtt SiteSpaRewrite.FunctionMetadata.FunctionARN
+        CacheBehaviors:
+          - PathPattern: /api/*
+            TargetOriginId: api
+            ViewerProtocolPolicy: https-only
+            AllowedMethods: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad     # CachingDisabled
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac  # AllViewerExceptHostHeader
+            ResponseHeadersPolicyId: !Ref SiteHeaders
+
+  SiteDeployerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub brewery-${Stage}-site-deployer
+      Handler: brewery.handlers.site_deployer.handler
+      Timeout: 300
+      LoggingConfig: { LogGroup: !Ref SiteDeployerLogs }
+      Policies:
+        - S3ReadPolicy: { BucketName: !Ref AgentCodeBucket }
+        - S3CrudPolicy: { BucketName: !Ref SiteBucket }
+        - Statement:
+            - Effect: Allow
+              Action: cloudfront:CreateInvalidation
+              Resource: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${SiteDistribution}
+
+  SiteContent:
+    Type: AWS::CloudFormation::CustomResource
+    Condition: HasSite
+    Properties:
+      ServiceToken: !GetAtt SiteDeployerFunction.Arn
+      SourceBucket: !Ref AgentCodeBucket
+      SourceKey: !Ref SiteCodeKey
+      SiteBucket: !Ref SiteBucket
+      DistributionId: !Ref SiteDistribution
+      Config:
+        region: !Ref AWS::Region
+        clientId: !Ref WebUserPoolClient
+        authDomain: !Sub "${AuthDomainPrefix}.auth.${AWS::Region}.amazoncognito.com"
+        adminDomain: !Ref AdminDomain
+        google: !If [HasGoogle, "yes", "no"]
+
+  # ── ops ───────────────────────────────────────────────────────────────────
+  MatchDLQAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Match messages landed in the DLQ
+      Namespace: AWS/SQS
+      MetricName: ApproximateNumberOfMessagesVisible
+      Dimensions: [{ Name: QueueName, Value: !GetAtt MatchDLQ.QueueName }]
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+
+  JobErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: A sync/import/rebuild job crashed
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions: [{ Name: FunctionName, Value: !Ref JobsFunction }]
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+
+  MonthlyBudget:
+    Type: AWS::Budgets::Budget
+    DependsOn: AlertTopicPolicy
+    Properties:
+      Budget:
+        BudgetName: !Sub brewery-${Stage}-monthly
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: { Amount: !Ref MonthlyBudgetUsd, Unit: USD }
+      NotificationsWithSubscribers:
+        - Notification: { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 80 }
+          Subscribers: [{ SubscriptionType: SNS, Address: !Ref AlertTopic }]
+        - Notification: { NotificationType: FORECASTED, ComparisonOperator: GREATER_THAN, Threshold: 100 }
+          Subscribers: [{ SubscriptionType: SNS, Address: !Ref AlertTopic }]
+
+  JobsLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: { LogGroupName: !Sub "/brewery/${Stage}/jobs", RetentionInDays: 90 }
+  MatchLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: { LogGroupName: !Sub "/brewery/${Stage}/match-worker", RetentionInDays: 90 }
+  AdminApiLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: { LogGroupName: !Sub "/brewery/${Stage}/admin-api", RetentionInDays: 30 }
+  WebAuthLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: { LogGroupName: !Sub "/brewery/${Stage}/web-auth", RetentionInDays: 30 }
+  SiteDeployerLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: { LogGroupName: !Sub "/brewery/${Stage}/site-deployer", RetentionInDays: 14 }
+
+Outputs:
+  DataTableName:
+    Value: !Ref DataTable
+  SiteBucketName:
+    Value: !Ref SiteBucket
+  SiteDistributionId:
+    Value: !Ref SiteDistribution
+  SiteDistributionDomain:
+    Description: Point CNAMEs for every alias at this
+    Value: !GetAtt SiteDistribution.DomainName
+  WebAuthDomain:
+    Description: Google OAuth client → JS origin https://<this>, redirect https://<this>/oauth2/idpresponse
+    Value: !Sub "${AuthDomainPrefix}.auth.${AWS::Region}.amazoncognito.com"
+  AgentRuntimeArn:
+    Value: !GetAtt AgentRuntime.AgentRuntimeArn
+  JobsFunctionName:
+    Value: !Ref JobsFunction

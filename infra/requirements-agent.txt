@@ -1,0 +1,6 @@
+# AgentCore Runtime deployment package (arm64, Python 3.13). Pinned; bump deliberately (same pins as healthagent).
+strands-agents==1.69.0
+bedrock-agentcore==1.30.0
+pydantic==2.14.4
+PyYAML>=6.0.2,<7
+boto3>=1.40

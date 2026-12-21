@@ -1,2 +1,14 @@
-local_api_keys.js
-html/local_api_keys.js
+.venv/
+.build/
+.aws-sam/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+web/node_modules/
+web/dist/
+web/public/config.json
+.DS_Store
+packaged.yaml
+params.json
+web/public/data/
