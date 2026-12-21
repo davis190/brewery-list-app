@@ -248,3 +248,36 @@ button.cand:hover { border-color: var(--amber-2); }
 }
 
 @media (max-width: 520px) { .hero { padding: 18px; } .hero .ring { width: 74px !important; height: 74px !important; } .hero p { font-size: .92rem; } }
+
+/* ── brewery → bourbon link ─────────────────────────────── */
+.promo-bourbon { display: flex; align-items: center; gap: 14px; margin: 18px 0 4px; padding: 16px 18px; color: #f6e7d8;
+  background: linear-gradient(120deg, #3a1d12, #6e2c17 60%, #9b3d1e); border: 0; }
+.promo-bourbon:hover { text-decoration: none; filter: brightness(1.06); }
+.promo-glass { font-size: 1.8rem; }
+.promo-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.promo-copy strong { font-size: 1.05rem; color: #fff6ec; }
+.promo-copy span { font-size: .85rem; color: #e9c9ad; }
+.promo-go { font-size: 1.4rem; color: #f0b07c; }
+
+/* ── bourbon.claytondavis.dev: its own palette — parchment & charred oak, copper accents, serif display ── */
+:root[data-site="bourbon"] {
+  --bg: #f6efe4; --card: #fffaf3; --ink: #2a1610; --muted: #7d6052; --line: #e7d7c5; --soft: #efe1cf;
+  --amber: #9b3d1e; --amber-2: #c8743c; --amber-soft: #f4dccb; --oak: #5b2414; --oak-soft: #ecd8c6;
+  --shadow: 0 1px 2px rgba(70, 30, 10, .07), 0 6px 18px rgba(70, 30, 10, .06);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-site="bourbon"] { --bg: #120b08; --card: #1d130e; --ink: #f6e9dc; --muted: #b8998a; --line: #36241b; --soft: #2a1b14;
+    --amber: #e3955f; --amber-2: #f2b483; --amber-soft: #3e2317; --oak: #f0c19b; --oak-soft: #3a2117; --shadow: 0 1px 2px rgba(0, 0, 0, .35); }
+}
+.app-bourbon h1, .app-bourbon h2, .app-bourbon .brand-text, .app-bourbon .stat-value, .app-bourbon .ring-label strong {
+  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif; letter-spacing: 0; }
+.app-bourbon .brand-text { font-size: 1.12rem; }
+.app-bourbon .top { border-bottom-color: color-mix(in srgb, var(--amber) 25%, var(--line)); }
+.hero-trail { background: radial-gradient(120% 140% at 100% 0%, var(--amber-soft), var(--card) 60%); flex-wrap: nowrap; }
+.hero-trail .eyebrow { color: var(--amber); }
+.app-bourbon .ring-fg { stroke: var(--amber); }
+.app-bourbon .check.on { background: var(--amber); border-color: var(--amber); }
+.sister { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
+  background: var(--soft); color: var(--ink); font-size: .85rem; font-weight: 600; white-space: nowrap; }
+.sister:hover { text-decoration: none; background: var(--amber-soft); }
+.tabbar-4 { grid-template-columns: repeat(4, 1fr); }

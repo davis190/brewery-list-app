@@ -4,7 +4,15 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 export type Who = "clayton" | "ashley";
 const host = typeof location !== "undefined" ? location.hostname : "";
 export const isAshleyHost = host.startsWith("ashley");
-export const isBourbonHost = /^bourbon(trail)?\./.test(host);
+const local = host === "localhost" || host === "127.0.0.1";
+// Local preview of the bourbon site: open with ?site=bourbon (remembered for the tab).
+if (local && typeof location !== "undefined") {
+  const q = new URLSearchParams(location.search).get("site");
+  if (q) sessionStorage.setItem("site", q);
+}
+export const isBourbonHost = /^bourbon(trail)?\./.test(host) || (local && sessionStorage.getItem("site") === "bourbon");
+export const BOURBON_ORIGIN = "https://bourbon.claytondavis.dev";
+export const BREWERY_ORIGIN = "https://brewery.claytondavis.dev";
 export const ADMIN_ORIGIN = "https://brewery.claytondavis.dev";
 export const isAdminHost = host === "brewery.claytondavis.dev" || host === "localhost" || host === "127.0.0.1";
 

@@ -5,16 +5,20 @@ import { directionsUrl, miles } from "../lib/geo";
 import { useBa, useBourbon, useVisits } from "../lib/hooks";
 
 const MapView = lazy(() => import("../components/MapView"));
-type R = "10" | "25" | "50";
+type R = "10" | "25" | "50" | "100";
 
-export default function Nearby() {
-  const { mine } = useVisits();
-  const { data: ba } = useBa();
+/** brewery site: Brewers Association breweries; bourbon site: Kentucky Bourbon Trail members. */
+export default function Nearby({ mode = "brewery" }: { mode?: "brewery" | "bourbon" }) {
+  const isB = mode === "bourbon";
+  const { mine: all } = useVisits();
+  const mine = useMemo(() => all.filter((v) => (v.kind === "bourbon") === isB), [all, isB]);
+  const { data: baData } = useBa();
   const { data: bourbon } = useBourbon();
+  const ba = isB ? [] : baData;
   const [me, setMe] = useState<{ lat: number; lon: number } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [radius, setRadius] = useState<R>("25");
+  const [radius, setRadius] = useState<R>(isB ? "50" : "25");
   const locate = () => {
     if (!navigator.geolocation) return setErr("This browser can't share its location.");
     setBusy(true); setErr(null);
@@ -29,7 +33,7 @@ export default function Nearby() {
     const r = +radius;
     const todo = [
       ...(ba ?? []).filter((b) => b.visitable && b.listed && b.lat != null && !hit.has(b.id)).map((b) => ({ id: b.id, name: b.name, city: b.city, sub: b.type ?? "", lat: b.lat!, lon: b.lon!, bourbon: false })),
-      ...(bourbon?.distilleries ?? []).filter((d) => d.listed && d.lat != null && !hit.has(d.id)).map((d) => ({ id: d.id, name: d.name, city: d.city, sub: d.secondary ? "Bourbon Trail tasting room" : "Bourbon Trail distillery", lat: d.lat!, lon: d.lon!, bourbon: true })),
+      ...(isB ? bourbon?.distilleries ?? [] : []).filter((d) => d.listed && d.lat != null && !hit.has(d.id)).map((d) => ({ id: d.id, name: d.name, city: d.city, sub: d.secondary ? "Bourbon Trail tasting room" : "Bourbon Trail distillery", lat: d.lat!, lon: d.lon!, bourbon: true })),
     ].map((x) => ({ ...x, d: miles(me, x) })).filter((x) => x.d <= r).sort((a, b) => a.d - b.d);
     const done = mine.filter((v) => v.lat != null).map((v) => ({ v, d: miles(me, { lat: v.lat!, lon: v.lon! }) })).filter((x) => x.d <= r).sort((a, b) => a.d - b.d);
     return { todo, done };
@@ -39,7 +43,7 @@ export default function Nearby() {
     <div className="page">
       <h1>Nearby</h1>
       <div className="card pad center">
-        <p>Find breweries and distilleries near you that aren't on the list yet.</p>
+        <p>{isB ? "Find Bourbon Trail distilleries near you that you haven't been to yet." : "Find breweries near you that aren't on the list yet."}</p>
         <button className="btn primary" onClick={locate} disabled={busy}><Icon name="locate" /> {busy ? "Finding you…" : "Use my location"}</button>
         {err && <p className="error">{err}</p>}
         <p className="muted small">Your location stays on this device.</p>
@@ -50,22 +54,22 @@ export default function Nearby() {
     <div className="page">
       <h1>Nearby</h1>
       <div className="toolbar">
-        <Chips value={radius} onChange={setRadius} options={[["10", "10 mi"], ["25", "25 mi"], ["50", "50 mi"]]} />
+        <Chips value={radius} onChange={setRadius} options={isB ? [["25", "25 mi"], ["50", "50 mi"], ["100", "100 mi"]] : [["10", "10 mi"], ["25", "25 mi"], ["50", "50 mi"]]} />
         <button className="btn" onClick={locate}><Icon name="locate" size={16} /> Refresh</button>
       </div>
       <Suspense fallback={<div className="map map-sm" />}>
         <MapView className="map map-sm" user={me} layers={[
           { id: "todo", color: "#9a8f80", radius: 5, points: near.todo.map((x) => ({ id: x.id, lat: x.lat, lon: x.lon, title: x.name, sub: `${x.d.toFixed(1)} mi · ${x.city ?? ""}`, href: directionsUrl(x) })) },
-          { id: "done", color: "#c2700f", points: near.done.map(({ v, d }) => ({ id: v.id, lat: v.lat!, lon: v.lon!, title: v.name, sub: `Visited · ${d.toFixed(1)} mi`, href: directionsUrl(v) })) },
+          { id: "done", color: isB ? "#9b3d1e" : "#c2700f", points: near.done.map(({ v, d }) => ({ id: v.id, lat: v.lat!, lon: v.lon!, title: v.name, sub: `Visited · ${d.toFixed(1)} mi`, href: directionsUrl(v) })) },
         ]} />
       </Suspense>
-      {!ba ? <Loading what="Loading breweries" /> : (
+      {(isB ? !bourbon : !ba) ? <Loading what={isB ? "Loading the trail" : "Loading breweries"} /> : (
         <Section title={`Not yet visited (${near.todo.length})`}>
           {near.todo.length ? (
             <ul className="list card">
               {near.todo.slice(0, 150).map((x) => (
                 <li key={x.id} className="row">
-                  <div className="row-main"><div className="row-title">{x.bourbon && "🥃 "}{x.name}</div><div className="row-sub">{x.d.toFixed(1)} mi · {x.city}{x.sub ? ` · ${x.sub}` : ""}</div></div>
+                  <div className="row-main"><div className="row-title">{x.name}</div><div className="row-sub">{x.d.toFixed(1)} mi · {x.city}{x.sub ? ` · ${x.sub}` : ""}</div></div>
                   <a className="icon-btn" href={directionsUrl(x)} target="_blank" rel="noreferrer" aria-label={`Directions to ${x.name}`}><Icon name="ext" size={18} /></a>
                 </li>
               ))}

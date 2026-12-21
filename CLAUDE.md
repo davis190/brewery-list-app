@@ -14,7 +14,9 @@ Google login, SSM secrets.
   prompts in `src/brewery/prompts/`
 - `src/brewery/handlers/` — `jobs` (sync, ba_import, bourbon_rebuild), `match_worker` (SQS), `admin_api`,
   `web_auth` (pre-sign-up allowlist), `cognito_google` + `site_deployer` (custom resources)
-- `web/` — public pages (Home, States, State, Map, Nearby, Bourbon, Timeline, World, Search) + `/admin`
+- `web/` — brewery site (Home, States, State, Map, Nearby, Timeline, World, Search) + `/admin`; the bourbon(trail).
+  hosts are a separate site in the same SPA (`BourbonLayout`, `pages/bourbon/`, own palette via `data-site`).
+  Preview it locally with `?site=bourbon`.
 - `infra/` — `template.yaml` (app), `pipeline.yaml`, `buildspec.yml`, `stack-params.json` (aliases, Google on/off)
 - `scripts/migrate_legacy.py` — one-time seed from the 2023 tables
 

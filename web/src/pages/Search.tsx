@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { Empty, Loading, Section, VisitRow } from "../components/bits";
 import { Icon } from "../components/Icon";
 import { directionsUrl } from "../lib/geo";
 import { useBa, useBourbon, useVisits } from "../lib/hooks";
+import { BOURBON_ORIGIN } from "../lib/site";
 
 const norm = (s: string) => s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
@@ -37,7 +38,7 @@ export default function Search() {
           </Section>
           {res.dist.length > 0 && (
             <Section title={`Bourbon trail, not yet (${res.dist.length})`}>
-              <ul className="list card">{res.dist.map((d) => <li key={d.id} className="row"><div className="row-main"><div className="row-title">{d.name}</div><div className="row-sub">{d.city}</div></div><Link className="link" to="/bourbon">Trail →</Link></li>)}</ul>
+              <ul className="list card">{res.dist.map((d) => <li key={d.id} className="row"><div className="row-main"><div className="row-title">{d.name}</div><div className="row-sub">{d.city}</div></div><a className="link" href={BOURBON_ORIGIN}>Trail ↗</a></li>)}</ul>
             </Section>
           )}
           <Section title={`In the directory, not yet${ba ? ` (${res.dir.length}${res.dir.length === 100 ? "+" : ""})` : ""}`}>

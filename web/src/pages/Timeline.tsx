@@ -6,7 +6,8 @@ import type { Visit } from "../lib/types";
 const MONTH = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 export default function Timeline() {
-  const { snap, error, mine } = useVisits();
+  const { snap, error, mine: all } = useVisits();
+  const mine = useMemo(() => all.filter((v) => v.kind !== "bourbon"), [all]);   // distilleries live on the bourbon site
   const [showUnknown, setShowUnknown] = useState(false);
   const { years, unknown, perYear } = useMemo(() => {
     const dated = mine.filter((v) => v.first_visit).sort((a, b) => b.first_visit!.localeCompare(a.first_visit!));

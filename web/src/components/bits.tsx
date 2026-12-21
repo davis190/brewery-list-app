@@ -28,8 +28,9 @@ export function Ring({ value, total, size = 92, children }: { value: number; tot
   );
 }
 
-export function Stat({ value, label, sub, to }: { value: ReactNode; label: string; sub?: ReactNode; to?: string }) {
+export function Stat({ value, label, sub, to, href }: { value: ReactNode; label: string; sub?: ReactNode; to?: string; href?: string }) {
   const body = <><div className="stat-value">{value}</div><div className="stat-label">{label}</div>{sub && <div className="stat-sub">{sub}</div>}</>;
+  if (href) return <a href={href} className="stat card">{body}</a>;
   return to ? <Link to={to} className="stat card">{body}</Link> : <div className="stat card">{body}</div>;
 }
 
