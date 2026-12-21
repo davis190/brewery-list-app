@@ -34,7 +34,12 @@ export default function MapView({ layers, fit = true, center, zoom, user, classN
     const m = new maplibregl.Map({ container: el.current, style: style(), center: center ?? [-96, 38.5], zoom: zoom ?? 3,
       attributionControl: { compact: true }, cooperativeGestures: false });
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
-    m.on("load", () => { ready.current = true; sync(); onReady?.(m); });
+    m.on("load", () => {
+      ready.current = true;
+      // compact attribution starts expanded and covers small maps — start collapsed (the ⓘ still opens it)
+      el.current?.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
+      sync(); onReady?.(m);
+    });
     map.current = m;
     return () => { m.remove(); map.current = null; ready.current = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps

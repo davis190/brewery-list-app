@@ -122,9 +122,12 @@ def test_match_policy():
     us_located = lambda p: {"decision": "located", "confidence": "high", "closed": True,
                             "place": {"name": "x", "lat": 1, "lon": 2}}
     v = matching.match_visit("us:wi:ale-asylum", invoke=us_located)
-    assert v["match"]["state"] == "needs_review"                # a US brewery missing from BA is always reviewed
-    v = matching.approve(v)
     assert v["match"]["state"] == "located" and v["closed"] is True and v["place"]["lat"] == 1
+    us_maybe = lambda p: {"decision": "located", "confidence": "medium", "place": {"name": "x", "lat": 1, "lon": 2}}
+    v = matching.match_visit("us:wi:ale-asylum", invoke=us_maybe)
+    assert v["match"]["state"] == "needs_review"
+    v = matching.approve(v)
+    assert v["match"]["state"] == "located" and v["place"]["lat"] == 1
     intl = lambda p: {"decision": "located", "confidence": "high", "place": {"name": "B", "lat": 43.6, "lon": -79.4}}
     assert matching.match_visit("intl:ontario:bellwoods-brewery", invoke=intl)["match"]["state"] == "located"
     boom = lambda p: (_ for _ in ()).throw(RuntimeError("x"))

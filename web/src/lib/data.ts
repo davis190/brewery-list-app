@@ -37,7 +37,9 @@ export function loadBa(): Promise<BaRow[]> {
 }
 
 export const loadVisits = () => load<VisitsSnapshot>("/data/visits.json");
-export const loadBourbon = () => load<BourbonSnapshot>("/data/bourbon.json");
+// The catalog may not exist yet (first rebuild pending) — treat that as an empty list, not an error.
+export const loadBourbon = () => load<BourbonSnapshot>("/data/bourbon.json")
+  .catch(() => ({ generated_at: "", tours: {}, distilleries: [] }) as BourbonSnapshot);
 
 export function useData<T>(fn: () => Promise<T>, deps: unknown[] = []): { data: T | null; error: string | null } {
   const [data, setData] = useState<T | null>(null);

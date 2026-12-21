@@ -5,8 +5,9 @@ says, the accept/review policy, and all writes. The agent (AgentCore Runtime, So
 investigates and proposes. Policy:
   * exact unique core-name match in the state's directory → matched (no model)
   * agent "match" to a known candidate, confidence high, not closed → matched
-  * agent "located" (not in any directory) with coordinates, high confidence, outside the US BA scope → located
-  * anything else (medium/low, closed, US brewery missing from BA, unknown) → needs_review with the proposal
+  * agent "located" (not in any directory: closed, too new, non-US) with geocoded coordinates, high confidence
+    → located (closed flag kept)
+  * anything else (medium/low, a match to a closed row, an id we didn't offer, unknown) → needs_review
 Closed / renamed places are never removed; they keep a pin on the map.
 """
 
@@ -95,9 +96,9 @@ def decide(v: dict, result: dict, cands: list[dict]) -> dict:
     place = result.get("place") or None
     if decision == "located" and place and place.get("lat") is not None:
         place = {**place, "source": "agent"}
-        in_ba_scope = v["tab"] == "us"
-        if conf == "high" and not in_ba_scope and not closed:
-            return visits.set_match(v, {**base, "state": "located"}, place=place, closed=False)
+        # High confidence + a geocoded address is trusted, closed or not (closed places keep their pin, flagged).
+        if conf == "high":
+            return visits.set_match(v, {**base, "state": "located"}, place=place, closed=closed)
         proposal["place"] = place
     elif place:
         proposal["place"] = place
