@@ -19,9 +19,9 @@ function fc(points: Pt[]) {
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-export default function MapView({ layers, fit = true, center, zoom, user, className = "map", onReady }: {
-  layers: Layer[]; fit?: boolean; center?: [number, number]; zoom?: number; user?: { lat: number; lon: number } | null;
-  className?: string; onReady?: (m: MlMap) => void;
+export default function MapView({ layers, fit = true, fitTo, center, zoom, user, className = "map", onReady }: {
+  layers: Layer[]; fit?: boolean; fitTo?: (p: Pt) => boolean; center?: [number, number]; zoom?: number;
+  user?: { lat: number; lon: number } | null; className?: string; onReady?: (m: MlMap) => void;
 }) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<MlMap | null>(null);
@@ -91,7 +91,8 @@ export default function MapView({ layers, fit = true, center, zoom, user, classN
       }
     }
     if (fit && !fitted.current) {
-      const pts = layers.filter((l) => l.visible !== false && !l.cluster).flatMap((l) => l.points);
+      const all = layers.filter((l) => l.visible !== false && !l.cluster).flatMap((l) => l.points);
+      const pts = fitTo && all.some(fitTo) ? all.filter(fitTo) : all;
       if (pts.length) {
         fitted.current = true;
         const lons = pts.map((p) => p.lon), lats = pts.map((p) => p.lat);

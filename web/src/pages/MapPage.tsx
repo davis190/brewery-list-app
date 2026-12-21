@@ -26,7 +26,7 @@ export default function MapPage() {
   return (
     <div className="map-page">
       <Suspense fallback={<Loading what="Loading map" />}>
-        <MapView className="map map-full" layers={layers} />
+        <MapView className="map map-full" layers={layers} fitTo={(p) => p.lat > 24 && p.lat < 50 && p.lon > -125 && p.lon < -66} />
       </Suspense>
       <div className="map-legend card">
         <button className={show.breweries ? "on" : ""} onClick={() => toggle("breweries")}><i style={{ background: "#c2700f" }} />Breweries</button>

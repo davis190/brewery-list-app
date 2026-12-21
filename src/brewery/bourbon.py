@@ -9,6 +9,7 @@ from __future__ import annotations
 from brewery import db, geo, names, settings
 
 PK = "BOURBON"
+# Since 2023 every member is on the one Kentucky Bourbon Trail; "craft_tour" is kept only for older data.
 TOURS = {"bourbon_trail": "Kentucky Bourbon Trail", "craft_tour": "Bourbon Trail Craft Tour"}
 
 
@@ -21,7 +22,8 @@ def get(cid: str) -> dict | None:
 
 
 def public(r: dict) -> dict:
-    return {k: r.get(k) for k in ("id", "name", "tour", "city", "address", "lat", "lon", "website", "listed")}
+    return {k: r.get(k) for k in ("id", "name", "tour", "region", "secondary", "city", "address", "lat", "lon",
+                                  "website", "listed")}
 
 
 def apply_catalog(entries: list[dict], store: db.Store | None = None, now: str | None = None,
@@ -45,14 +47,17 @@ def apply_catalog(entries: list[dict], store: db.Store | None = None, now: str |
         seen.add(cid)
         old = existing.get(cid) or {}
         r = {**old, "pk": PK, "sk": cid, "id": cid, "name": name, "tour": tour, "city": e.get("city"),
-             "address": e.get("address"), "website": e.get("website"), "listed": True, "last_seen": now}
+             "address": e.get("address"), "website": e.get("website"), "region": e.get("region"),
+             "secondary": bool(e.get("secondary")), "listed": True, "last_seen": now}
+        if e.get("lat") is not None and e.get("lon") is not None:      # official coordinates beat geocoding
+            r["lat"], r["lon"] = round(float(e["lat"]), 6), round(float(e["lon"]), 6)
         r.pop("delisted_at", None)
         if not old:
             added += 1
             r["first_seen"] = now
         elif old.get("tour") != tour or old.get("address") != r["address"]:
             changed += 1
-        if r.get("lat") is None or old.get("address") != r["address"]:
+        if e.get("lat") is None and (r.get("lat") is None or old.get("address") != r["address"]):
             hit = geocoder(", ".join(x for x in (r.get("address"), r.get("city"), "Kentucky") if x), "US")
             if hit:
                 r["lat"], r["lon"] = hit["lat"], hit["lon"]

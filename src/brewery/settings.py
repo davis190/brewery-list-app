@@ -14,7 +14,8 @@ REGION = os.environ.get("AWS_REGION", "us-east-1")
 # Bedrock models (inference profiles). Sonnet 5.5 isn't enabled in this account; 4.6 is.
 MODELS = {
     "matcher": os.environ.get("MATCHER_MODEL", "us.anthropic.claude-sonnet-4-6"),
-    "catalog": os.environ.get("CATALOG_MODEL", "us.anthropic.claude-sonnet-4-6"),
+    # Reading two official member lists is extraction, not judgment — Haiku is plenty and has its own quota.
+    "catalog": os.environ.get("CATALOG_MODEL", "us.anthropic.claude-haiku-4-5-20251001-v1:0"),
 }
 
 

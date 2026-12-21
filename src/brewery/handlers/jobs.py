@@ -12,7 +12,7 @@ import os
 
 import boto3
 
-from brewery import agentcore, bourbon, directory, notify, settings, sheet, snapshot, syncs, visits
+from brewery import agentcore, bourbon, directory, kbt, notify, settings, sheet, snapshot, syncs, visits
 
 log = logging.getLogger()
 log.setLevel(logging.INFO)
@@ -92,16 +92,20 @@ def run_ba_import(trigger: str) -> dict:
 def run_bourbon_rebuild(trigger: str) -> dict:
     run = syncs.start("bourbon", trigger)
     try:
-        out = agentcore.invoke({"task": "bourbon_catalog"})
-        if out.get("error"):
-            raise RuntimeError(out["error"])
-        rows = out.get("distilleries") or []
-        tours = {r.get("tour") for r in rows}
-        if len(rows) < 10 or not {"bourbon_trail", "craft_tour"} <= tours:
-            raise RuntimeError(f"Agent returned {len(rows)} distilleries ({sorted(t for t in tours if t)}) — "
-                               "looks incomplete, not applied")
+        source_notes = []
+        try:                                   # 1) the official site's own API — exact, free
+            rows, out = kbt.fetch(), {"sources": [kbt.BASE]}
+            source = "kybourbontrail.com API"
+        except Exception as e:                 # 2) fallback: the agent researches the official pages
+            source_notes.append(f"Official API failed ({type(e).__name__}) — used web research instead")
+            out = agentcore.invoke({"task": "bourbon_catalog"})
+            if out.get("error"):
+                raise RuntimeError(out["error"]) from e
+            rows, source = out.get("distilleries") or [], "agent web research"
+        if len(rows) < 20:
+            raise RuntimeError(f"Got only {len(rows)} distilleries from {source} — looks incomplete, not applied")
         res = bourbon.apply_catalog(rows)
-        notes = res.pop("notes")
+        notes = [*source_notes, f"Source: {source}", *res.pop("notes")]
         if out.get("notes"):
             notes.append(f"Agent: {out['notes']}"[:500])
         redo = [v["id"] for v in visits.all_visits(include_archived=False) if v["kind"] == "bourbon"

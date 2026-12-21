@@ -29,7 +29,7 @@ export default function Nearby() {
     const r = +radius;
     const todo = [
       ...(ba ?? []).filter((b) => b.visitable && b.listed && b.lat != null && !hit.has(b.id)).map((b) => ({ id: b.id, name: b.name, city: b.city, sub: b.type ?? "", lat: b.lat!, lon: b.lon!, bourbon: false })),
-      ...(bourbon?.distilleries ?? []).filter((d) => d.listed && d.lat != null && !hit.has(d.id)).map((d) => ({ id: d.id, name: d.name, city: d.city, sub: d.tour === "craft_tour" ? "Craft Tour distillery" : "Bourbon Trail distillery", lat: d.lat!, lon: d.lon!, bourbon: true })),
+      ...(bourbon?.distilleries ?? []).filter((d) => d.listed && d.lat != null && !hit.has(d.id)).map((d) => ({ id: d.id, name: d.name, city: d.city, sub: d.secondary ? "Bourbon Trail tasting room" : "Bourbon Trail distillery", lat: d.lat!, lon: d.lon!, bourbon: true })),
     ].map((x) => ({ ...x, d: miles(me, x) })).filter((x) => x.d <= r).sort((a, b) => a.d - b.d);
     const done = mine.filter((v) => v.lat != null).map((v) => ({ v, d: miles(me, { lat: v.lat!, lon: v.lon! }) })).filter((x) => x.d <= r).sort((a, b) => a.d - b.d);
     return { todo, done };

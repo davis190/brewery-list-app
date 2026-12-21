@@ -226,3 +226,24 @@ def test_agent_stream_parsing():
     assert agentcore.read_result(dbl) == {"x": 1}
     assert agentcore.read_result({"contentType": "application/json", "response": Body([])}) == {"decision": "match"}
     assert "error" in agentcore.read_result({"contentType": "text/event-stream", "response": Body([b"data: {}"])})
+
+
+def test_kbt_official_parse():
+    from brewery import kbt
+
+    card = ('<li id="distillery_1" class="distillery-item"><button data-pname="x" data-pcategory="Distillery" '
+            'data-pregion="Louisville"></button><h4>Angel&#8217;s Envy Distillery</h4><footer>'
+            '<a class="l-btn l-btn--explore" href="https://kybourbontrail.com/distillery/angels-envy/">Explore</a>'
+            '</footer></li>')
+    room = card.replace("distillery_1", "distillery_2").replace("Angel&#8217;s Envy Distillery",
+                                                                "Whiskey Thief Tasting &amp; Listening Room")
+    loc = {"infoboxcontent": "<div><p style='x'>Angel’s Envy Distillery</p></div>", "lat": 38.25, "lng": -85.74,
+           "meta_value": 'a:2:{s:7:"address";s:46:"500 East Main Street, Louisville, KY 40202, USA";}'}
+    pages = {kbt.BASE: {"results": card, "locations": [loc], "totalpage": 2},
+             f"{kbt.BASE}?page=2": {"results": room + card, "totalpage": 2}}
+    rows = kbt.fetch(get=pages.__getitem__)
+    assert [r["name"] for r in rows] == ["Angel’s Envy Distillery", "Whiskey Thief Tasting & Listening Room"]
+    a, b = rows
+    assert a["city"] == "Louisville" and a["lat"] == 38.25 and a["region"] == "Louisville" and not a["secondary"]
+    assert b["secondary"] and b.get("lat") is None
+    assert not kbt.is_secondary("Buzzard’s Roost Distillery & Tasting Room")

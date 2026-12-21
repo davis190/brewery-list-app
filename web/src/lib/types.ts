@@ -13,6 +13,6 @@ export interface VisitsSnapshot {
 }
 export interface BaRow { id: string; name: string; city: string | null; lat: number | null; lon: number | null;
   type: string | null; visitable: boolean; listed: boolean; state: string }
-export interface Distillery { id: string; name: string; tour: "bourbon_trail" | "craft_tour"; city: string | null;
+export interface Distillery { id: string; name: string; tour: "bourbon_trail" | "craft_tour"; region: string | null; secondary: boolean | null; city: string | null;
   address: string | null; lat: number | null; lon: number | null; website: string | null; listed: boolean }
 export interface BourbonSnapshot { generated_at: string; tours: Record<string, string>; distilleries: Distillery[] }

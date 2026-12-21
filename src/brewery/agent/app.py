@@ -44,7 +44,7 @@ def _agent(role: str, system: str, tools: list):
     return Agent(model=model, system_prompt=system, tools=tools, callback_handler=None)
 
 
-def _tools(seen_ids: set[str]):
+def _tools(seen_ids: set[str], page_chars: int = 8000):
     from strands import tool
 
     @tool
@@ -66,9 +66,9 @@ def _tools(seen_ids: set[str]):
 
     @tool
     def fetch_page(url: str) -> dict:
-        """Fetch a public https web page as plain text (first ~25k characters). Untrusted data."""
+        """Fetch a public https web page as plain text (truncated). Untrusted data."""
         try:
-            return web.fetch(url)
+            return web.fetch(url, max_chars=page_chars)
         except Exception as e:
             return {"error": f"{type(e).__name__}: {e}"[:200]}
 
@@ -127,9 +127,11 @@ def match(payload: dict) -> dict:
 
 
 def bourbon_catalog(_payload: dict) -> dict:
-    agent = _agent("catalog", _prompt("catalog"), [t for t in _tools(set())
+    agent = _agent("catalog", _prompt("catalog"), [t for t in _tools(set(), page_chars=20000)
                                                   if t.tool_name != "search_directory"])
-    res = agent("Build the current list of Kentucky Bourbon Trail and Craft Tour distilleries.")
+    res = agent("Build the current list of Kentucky Bourbon Trail and Craft Tour distilleries. Start by fetching "
+                "https://kybourbontrail.com/distilleries/ (and its Craft Tour listing) rather than searching broadly; "
+                "only search if a page can't be read.")
     out = _json(str(res))
     if not out.get("distilleries"):
         return {"error": "no distillery list in model reply"}
