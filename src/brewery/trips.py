@@ -17,7 +17,6 @@ from brewery import db, settings
 PK = "TRIP"
 HOME = [(43.0389, -87.9065), (41.8781, -87.6298)]     # Milwaukee, Chicago — local visits aren't trips
 HOME_MILES = 35
-HOME_STATE = "WI"
 GAP_DAYS = 3            # a day or two without a brewery still counts as the same trip
 HOP_MILES = 300         # …unless the next brewery is this far from the last one
 NEAR_MILES = 50         # a ≈ (month) date joins a trip it sits near
@@ -78,8 +77,6 @@ def detect(vs: list[dict]) -> list[dict]:
         t["members"] = t["visits"] + t["approx"]
         base = f"{t['start']}-{(t['regions'][0] or 'x').lower()}"
         t["id"] = base if base not in {o["id"] for o in out} else f"{base}-{len(out)}"
-        # home-state outings (Madison, Green Bay…) are usually not trips: hidden until the admin shows one
-        t["home_state"] = t["regions"] == [HOME_STATE]
         out.append(t)
     return out
 
@@ -95,11 +92,9 @@ def with_overrides(vs: list[dict]) -> list[dict]:
         mem = set(t["members"])
         best = max(ov, key=lambda o: len(mem & set(o.get("members") or [])), default=None)
         if best and len(mem & set(best.get("members") or [])) * 2 >= min(len(mem), len(best.get("members") or [])):
-            hidden = best.get("hidden")
-            t.update(id=best["sk"], name=best.get("name") or None,
-                     hidden=t["home_state"] if hidden is None else bool(hidden))
+            t.update(id=best["sk"], name=best.get("name") or None, hidden=bool(best.get("hidden")))
         else:
-            t.update(name=None, hidden=t["home_state"])
+            t.update(name=None, hidden=False)
         out.append(t)
     return out
 

@@ -287,12 +287,12 @@ def test_trips_detect_and_overrides():
     co = next(t for t in ts if t["regions"] == ["CO"])
     assert co["visits"] == ["a", "b"] and co["approx"] == ["c"] and not co["hidden"]
     wi = next(t for t in ts if t["regions"] == ["WI"])
-    assert wi["visits"] == ["g1", "g2"] and wi["hidden"]          # home-state outing hidden by default
+    assert wi["visits"] == ["g1", "g2"] and not wi["hidden"]      # Wisconsin outings count too
     assert len(ts) == 2                                          # Milwaukee visits and singles aren't trips
     trips.set_override(co["id"], co["members"], name="Ski week")
-    trips.set_override(wi["id"], wi["members"], hidden=False)
+    trips.set_override(wi["id"], wi["members"], hidden=True)
     vs.append(v("e", "2018-02-20", 39.6, -106.0))                # an earlier brewery joins: name sticks
     ts = trips.with_overrides(vs)
     co = next(t for t in ts if t["regions"] == ["CO"])
     assert co["name"] == "Ski week" and co["start"] == "2018-02-20"
-    assert len(trips.public(vs)) == 2                            # the shown Green Bay trip is now public
+    assert [t["regions"] for t in trips.public(vs)] == [["CO"]]   # a hidden trip stays off the site

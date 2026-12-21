@@ -4,7 +4,7 @@ import { api } from "../../lib/api";
 import { fmtDate, fmtRange } from "../../lib/format";
 import type { AdminVisit } from "./types";
 
-interface AdminTrip { id: string; name: string | null; hidden: boolean; home_state: boolean; start: string; end: string;
+interface AdminTrip { id: string; name: string | null; hidden: boolean; start: string; end: string;
   regions: string[]; visits: string[]; approx: string[] }
 
 export default function Trips() {
@@ -30,7 +30,7 @@ export default function Trips() {
       <div className="card pad">
         <h3>Trips</h3>
         <p className="muted small">Found automatically: two or more breweries visited within a few days of each other, away from
-          Milwaukee and Chicago. Name a trip, or hide one that isn't really a trip. Wisconsin-only outings start hidden.
+          Milwaukee and Chicago. Name a trip, or hide one that isn't really a trip.
           Shown trips appear on each state's page. {shown} shown · {trips.length - shown} hidden.</p>
         <div className="chips">
           {(["all", "shown", "hidden"] as const).map((f) => <button key={f} className={`chip ${filter === f ? "on" : ""}`} onClick={() => setFilter(f)}>{f[0].toUpperCase() + f.slice(1)}</button>)}
