@@ -281,3 +281,20 @@ button.cand:hover { border-color: var(--amber-2); }
   background: var(--soft); color: var(--ink); font-size: .85rem; font-weight: 600; white-space: nowrap; }
 .sister:hover { text-decoration: none; background: var(--amber-soft); }
 .tabbar-4 { grid-template-columns: repeat(4, 1fr); }
+
+/* ── states over time ─────────────────────────────────── */
+.states-chart { position: relative; width: 100%; touch-action: pan-y; }
+.states-chart svg { display: block; overflow: visible; }
+.sc-grid { stroke: var(--line); stroke-width: 1; }
+.sc-goal { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 4; }
+.sc-axis { fill: var(--muted); font-size: 11px; }
+.sc-end { fill: var(--ink); font-size: 12px; font-weight: 700; }
+.sc-line { fill: none; stroke: var(--amber); stroke-width: 2; stroke-linejoin: round; }
+.sc-area { fill: var(--amber); opacity: .12; }
+.sc-dot { fill: var(--amber); stroke: var(--card); stroke-width: 2; }
+.sc-cross { stroke: var(--muted); stroke-width: 1; }
+.sc-tip { position: absolute; width: 190px; padding: 8px 10px; display: flex; flex-direction: column; gap: 1px; font-size: .8rem; pointer-events: none; z-index: 2; }
+.states-order { margin-top: 10px; }
+.states-order summary { cursor: pointer; font-weight: 600; }
+.states-order ol { margin: 10px 0 0; padding-left: 1.6em; display: grid; gap: 4px; font-size: .9rem; }
+.badge.new-state { background: var(--amber-soft); color: var(--ink); }

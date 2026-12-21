@@ -42,13 +42,14 @@ export function Chips<T extends string>({ value, options, onChange }: { value: T
   );
 }
 
-export function VisitRow({ v, showRegion = false }: { v: Visit; showRegion?: boolean }) {
+export function VisitRow({ v, showRegion = false, badge }: { v: Visit; showRegion?: boolean; badge?: ReactNode }) {
   const where = [v.city, showRegion ? (v.region || v.group) : null].filter(Boolean).join(", ");
   return (
     <li className="row">
       <div className="row-main">
         <div className="row-title">
           {v.name}
+          {badge}
           {v.closed && <span className="badge closed">Closed</span>}
           {!v.ashley && <span className="badge muted-badge" title="Ashley hasn't been">Clayton only</span>}
         </div>
