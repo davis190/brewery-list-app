@@ -465,3 +465,4 @@ button.cand:hover { border-color: var(--fill); }
 .trips-admin .trip-edit { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 12px 16px; border-top: 1px solid var(--line); }
 .trips-admin .trip-edit input { flex: 1; min-width: 180px; }
 .trip.is-hidden > summary { border-left-color: var(--line); opacity: .7; }
+.trips-search { width: 100%; margin: 4px 0 10px; }

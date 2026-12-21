@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ErrorBox, Loading } from "../../components/bits";
 import { api } from "../../lib/api";
 import { fmtDate, fmtRange } from "../../lib/format";
+import { useVisits } from "../../lib/hooks";
 import type { AdminVisit } from "./types";
 
 interface AdminTrip { id: string; name: string | null; hidden: boolean; start: string; end: string;
@@ -11,6 +12,8 @@ export default function Trips() {
   const [trips, setTrips] = useState<AdminTrip[] | null>(null);
   const [byId, setById] = useState<Map<string, AdminVisit>>(new Map());
   const [err, setErr] = useState<string | null>(null);
+  const { snap } = useVisits();
+  const [q, setQ] = useState("");
   const [filter, setFilter] = useState<"all" | "unnamed" | "shown" | "hidden">("all");
   useEffect(() => {
     Promise.all([api<{ trips: AdminTrip[] }>("/trips"), api<{ visits: AdminVisit[] }>("/visits")])
@@ -25,7 +28,13 @@ export default function Trips() {
   if (!trips) return <Loading />;
   const shown = trips.filter((t) => !t.hidden).length;
   const unnamed = trips.filter((t) => !t.name && !t.hidden).length;
-  const list = trips.filter((t) => filter === "all" || (filter === "unnamed" ? !t.name && !t.hidden : (filter === "hidden") === t.hidden));
+  const needle = q.trim().toLowerCase();
+  const isCode = needle.length === 2 && !!snap?.states[needle.toUpperCase()];   // "co" = Colorado, not every "Co."
+  // what a search can hit: the name, state codes + names, and every brewery on the trip
+  const hay = (t: AdminTrip) => [t.name ?? "", ...t.regions, ...t.regions.map((r) => snap?.states[r] ?? ""),
+    ...[...t.visits, ...t.approx].map((id) => byId.get(id)?.name ?? "")].join(" ").toLowerCase();
+  const list = trips.filter((t) => filter === "all" || (filter === "unnamed" ? !t.name && !t.hidden : (filter === "hidden") === t.hidden))
+    .filter((t) => !needle || (isCode ? t.regions.includes(needle.toUpperCase()) : hay(t).includes(needle)));
   return (
     <div className="trips-admin">
       <div className="card pad">
@@ -33,11 +42,14 @@ export default function Trips() {
         <p className="muted small">Found automatically: two or more breweries visited within a few days of each other, away from
           Milwaukee and Chicago. Name a trip, or hide one that isn't really a trip.
           Shown trips appear on each state's page. {shown} shown · {trips.length - shown} hidden.</p>
+        <input className="filter trips-search" type="search" value={q} onChange={(e) => setQ(e.target.value)}
+          placeholder="Search by trip name, state or brewery" aria-label="Search trips" />
         <div className="chips">
           {(["all", "unnamed", "shown", "hidden"] as const).map((f) => <button key={f} className={`chip ${filter === f ? "on" : ""}`} onClick={() => setFilter(f)}>
             {f[0].toUpperCase() + f.slice(1)}{f === "unnamed" ? ` (${unnamed})` : ""}</button>)}
         </div>
       </div>
+      {!list.length && <p className="muted">No trips match{needle ? ` “${q.trim()}”` : ""}.</p>}
       {list.map((t) => <TripEditor key={t.id} t={t} byId={byId} onSave={(b) => save(t.id, b)} />)}
     </div>
   );
