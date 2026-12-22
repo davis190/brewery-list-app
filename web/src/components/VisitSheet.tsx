@@ -64,7 +64,7 @@ export default function VisitSheet() {
           <div><dt>First visit</dt><dd>{v.first_visit ? <>{v.first_visit_approx && "≈ "}{fmtDate(v.first_visit)}{v.first_visit_approx && <span className="muted small"> · same trip as nearby breweries</span>}</> : <span className="muted">Not recorded</span>}</dd></div>
           {trip && <div className="wide"><dt>Trip</dt><dd>{tripName(trip, snap.states)} <span className="muted">· {fmtRange(trip.start, trip.end)} · {trip.visits.length + trip.approx.length} breweries</span></dd></div>}
           {v.years?.length ? <div><dt>Years</dt><dd>{v.years.join(", ")}</dd></div> : null}
-          <div><dt>Ashley</dt><dd>{v.ashley ? "Been here too" : <span className="muted">Not yet</span>}</dd></div>
+          {v.kind !== "bourbon" && !isBourbonHost && <div><dt>Ashley</dt><dd>{v.ashley ? "Been here too" : <span className="muted">Not yet</span>}</dd></div>}
           {v.rating ? <div><dt>Rating</dt><dd className="stars-ro" aria-label={`${v.rating} of 5`}>{"★".repeat(Math.round(v.rating))}<span>{"★".repeat(5 - Math.round(v.rating))}</span></dd></div> : null}
           {v.address && <div className="wide"><dt>Address</dt><dd>{v.address}{v.city ? `, ${v.city}` : ""}</dd></div>}
         </dl>

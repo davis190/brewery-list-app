@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { fmtDate } from "../lib/format";
 import { useSheet } from "../lib/sheet";
+import { isBourbonHost } from "../lib/site";
 import type { Visit } from "../lib/types";
 import { Icon } from "./Icon";
 
@@ -58,7 +59,7 @@ export function VisitRow({ v, showRegion = false, badge }: { v: Visit; showRegio
           {v.name}
           {badge}
           {v.closed && <span className="badge closed">Closed</span>}
-          {!v.ashley && <span className="badge muted-badge" title="Ashley hasn't been">Clayton only</span>}
+          {!v.ashley && v.kind !== "bourbon" && !isBourbonHost && <span className="badge muted-badge" title="Ashley hasn't been">Clayton only</span>}
         </span>
         <span className="row-sub">
           {where || <span className="muted">Location pending</span>}
