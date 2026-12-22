@@ -15,6 +15,7 @@ Routes (all under /api/admin):
   GET   /bourbon                    the catalog
   GET   /runs                       recent sync/import/rebuild runs
   POST  /jobs                       {job: sync | ba_import | bourbon_rebuild}
+  POST  /feedback                   {text, page?, screenshot?} → App Hub feedback (apphub-feedback table + bucket)
 """
 
 from __future__ import annotations
@@ -228,6 +229,15 @@ def route(method: str, path: str, event: dict):
             return {"runs": syncs.recent(int(q.get("limit") or 30))}
         case ("POST", ["jobs"]):
             return start_job(_body(event).get("job") or "")
+        case ("POST", ["feedback"]):
+            from brewery import apphub_feedback
+
+            try:
+                fid = apphub_feedback.web_submit(app="brewery", body=_body(event), email=_email(event))
+            except ValueError as e:
+                raise HttpError(400, str(e)) from e
+            log.info(json.dumps({"event": "feedback_logged", "id": fid}))
+            return {"id": fid}
     raise HttpError(404, "Not found")
 
 

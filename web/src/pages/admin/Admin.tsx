@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { NavLink, Navigate, Route, Routes } from "react-router-dom";
 import { ErrorBox, Loading } from "../../components/bits";
+import { FeedbackLink } from "../../components/FeedbackLink";
 import { api } from "../../lib/api";
 import { isLoggedIn, loadConfig, login, logout } from "../../lib/auth";
 import { ADMIN_ORIGIN, isAdminHost } from "../../lib/site";
@@ -58,6 +59,9 @@ export default function Admin() {
         <Route path="dates" element={<DateSuggestions />} />
         <Route path="trips" element={<Trips />} />
       </Routes>
+      <footer className="muted small center" style={{ padding: "32px 0 16px" }}>
+        <FeedbackLink send={(b) => api<{ id: string }>("/feedback", { method: "POST", body: JSON.stringify(b) })} />
+      </footer>
     </div>
   );
 }

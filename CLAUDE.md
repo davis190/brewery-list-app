@@ -29,3 +29,13 @@ Google login, SSM secrets.
 - Public data is static snapshots; the admin API is the only API. Keep idle cost near zero (no always-on compute).
 - Deploy: push to `master` → pipeline `brewery` → stack `brewery-prod`. Check: `ruff check src tests scripts && pytest -q`.
 - AWS CLI: `--profile 143237551823_AWSAdministratorAccess --region us-east-1`. Git remote uses the `github.com-davis190` alias.
+
+## Bugs & ideas (App Hub feedback)
+When asked "any bugs to fix?", "what's on the list?" or similar: read this app's open items from DynamoDB
+`apphub-feedback` in this app's own AWS account (us-east-1). Items: `pk` = `brewery`, `sk` = id (`FB-XXXXXX`), `text`,
+`status` (open | done | wontfix), `source`, `context` (Slack thread messages, page), `files` (keys in
+`s3://apphub-feedback-<account>/brewery/<id>/`). They come from the admin page footer's "Report a problem or idea" and App Hub. Use your AWS profile for this app's account (this repo is public: no account ids here). Bugs and ideas aren't split: decide when fixing.
+- List open: `aws dynamodb query --table-name apphub-feedback --key-condition-expression "pk = :a" --filter-expression "#s = :o" --expression-attribute-names '{"#s":"status"}' --expression-attribute-values '{":a":{"S":"brewery"},":o":{"S":"open"}}' --profile "$AWS_PROFILE"`
+- Files: `aws s3 cp s3://apphub-feedback-<account>/brewery/<id>/ . --recursive --profile "$AWS_PROFILE"`
+- After the fix is pushed: `aws dynamodb update-item --table-name apphub-feedback --key '{"pk":{"S":"brewery"},"sk":{"S":"FB-XXXXXX"}}' --update-expression "SET #s = :d, note = :n, updated_at = :t" --expression-attribute-names '{"#s":"status"}' --expression-attribute-values '{":d":{"S":"done"},":n":{"S":"<commit sha>: <what changed>"},":t":{"S":"<ISO time>"}}' --profile "$AWS_PROFILE"`
+  (`wontfix` + a note for ones you decide against). Everyone's list, across apps: https://hub.claytondavis.dev/feedback
