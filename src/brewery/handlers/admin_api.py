@@ -241,12 +241,28 @@ def route(method: str, path: str, event: dict):
     raise HttpError(404, "Not found")
 
 
+# App Hub Activity: these admin actions count (name only, never content)
+WEB_ACTIONS = {("POST", "approve"): "visit_approve", ("POST", "reject"): "visit_reject", ("POST", "choose"): "visit_choose",
+               ("POST", "rematch"): "visit_rematch", ("PUT", "trips"): "trip_save", ("POST", "first-visits"): "visit_add"}
+
+
+def _activity(method: str, path: str, email: str) -> None:
+    parts = [p for p in path.split("/") if p][2:]
+    action = WEB_ACTIONS.get((method, parts[-1] if parts else "")) or WEB_ACTIONS.get((method, parts[0] if parts else ""))
+    if action:
+        from brewery import apphub_usage
+
+        apphub_usage.event(app="brewery", action=action, email=email)
+
+
 def handler(event, _context):
     try:
         if _email(event) not in settings.admin_emails():
             raise HttpError(403, "Not an admin")
         method = event.get("requestContext", {}).get("http", {}).get("method", "GET")
-        return _resp(200, route(method, event.get("rawPath", ""), event))
+        out = _resp(200, route(method, event.get("rawPath", ""), event))
+        _activity(method, event.get("rawPath", ""), _email(event))
+        return out
     except HttpError as e:
         return _resp(e.status, {"error": str(e)})
     except Exception:

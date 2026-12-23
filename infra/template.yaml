@@ -198,6 +198,13 @@ Resources:
         Variables:
           DISTRIBUTION_ID: !Ref SiteDistribution
       Policies:
+        - Statement:      # App Hub usage + activity events: names and counts, never content
+            - Effect: Allow
+              Action: events:PutEvents
+              Resource: !Sub arn:aws:events:${AWS::Region}:*:event-bus/apphub-usage
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/apphub/usage_bus
         - DynamoDBCrudPolicy: { TableName: !Ref DataTable }
         - SQSSendMessagePolicy: { QueueName: !GetAtt MatchQueue.QueueName }
         - SNSPublishMessagePolicy: { TopicName: !GetAtt AlertTopic.TopicName }
@@ -243,6 +250,13 @@ Resources:
         Variables:
           DISTRIBUTION_ID: !Ref SiteDistribution
       Policies:
+        - Statement:      # App Hub usage + activity events: names and counts, never content
+            - Effect: Allow
+              Action: events:PutEvents
+              Resource: !Sub arn:aws:events:${AWS::Region}:*:event-bus/apphub-usage
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/apphub/usage_bus
         - DynamoDBCrudPolicy: { TableName: !Ref DataTable }
         - SNSPublishMessagePolicy: { TopicName: !GetAtt AlertTopic.TopicName }
         - S3CrudPolicy: { BucketName: !Ref SiteBucket }
@@ -271,9 +285,35 @@ Resources:
       UserPoolName: !Sub brewery-${Stage}-admin
       UsernameAttributes: [email]
       AutoVerifiedAttributes: [email]
-      LambdaConfig: { PreSignUp: !GetAtt WebPreSignUpFunction.Arn }
+      LambdaConfig: { PreSignUp: !GetAtt WebPreSignUpFunction.Arn, PreTokenGeneration: !GetAtt SignInActivityFunction.Arn }
       Schema:
         - { Name: email, AttributeDataType: String, Mutable: true, Required: true }
+
+  # App Hub Activity: sign-in → "login", token refresh → "session" (email + app id only). Never blocks a sign-in.
+  SignInActivityFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub brewery-${Stage}-web-signin-activity
+      Handler: brewery.apphub_signin.handler
+      MemorySize: 256
+      Timeout: 4
+      Environment: { Variables: { APPHUB_APP: brewery } }
+      Policies:
+        - Statement:      # App Hub usage + activity events: names and counts, never content
+            - Effect: Allow
+              Action: events:PutEvents
+              Resource: !Sub arn:aws:events:${AWS::Region}:*:event-bus/apphub-usage
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/apphub/usage_bus
+
+  SignInActivityPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !GetAtt SignInActivityFunction.Arn
+      Principal: cognito-idp.amazonaws.com
+      SourceArn: !GetAtt WebUserPool.Arn
 
   WebGoogleIdpFunction:
     Type: AWS::Serverless::Function
@@ -387,6 +427,13 @@ Resources:
       LoggingConfig: { LogGroup: !Ref AdminApiLogs }   # no DISTRIBUTION_ID: it would be a cycle (CF → API → fn);
                                                         # snapshots carry max-age=60, so public data lags ≤ 1 min
       Policies:
+        - Statement:      # App Hub usage + activity events: names and counts, never content
+            - Effect: Allow
+              Action: events:PutEvents
+              Resource: !Sub arn:aws:events:${AWS::Region}:*:event-bus/apphub-usage
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/apphub/usage_bus
         - DynamoDBCrudPolicy: { TableName: !Ref DataTable }
         - SQSSendMessagePolicy: { QueueName: !GetAtt MatchQueue.QueueName }
         - S3CrudPolicy: { BucketName: !Ref SiteBucket }
